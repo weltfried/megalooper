@@ -125,6 +125,11 @@
         tip: "The Clock only. A grain's length as a share of its pulse (a beat\n"
             "divided by Per beat, or its beat group). Under 1 the grains have\n"
             "gaps between them, 1 joins them up, over 1 they overlap."),
+    (key: \granularAccent, label: "Accent", spec: ControlSpec(0, 1, \lin, 0, 0),
+        round: 0.01, default: 0,
+        tip: "The Clock only. 0: every grain as loud. Up: the head of each beat group\n"
+            "(or beat) the loudest, the grains after it quieter through the group, so\n"
+            "7/8 is heard as 2+2+3 without Mask. At 1 the last grain of a group is silent."),
     // The pulsars (the Clock's too).
     (key: \granularPulsar, label: "Rate", spec: ControlSpec(0, 1, \lin, 0, 0),
         round: 0.01, default: 0,
@@ -152,7 +157,7 @@
         // The Clock's grid too; the engine stays, as morph does.
         l.granularDivision = 1;
         l.granularGroups = false;
-        l.granularRepeat = false;
+        l.granularReads = 0;
         l.granularOctave = 2;
         l.granularEnv = 0;
         l.granularFollowChords = false;

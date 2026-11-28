@@ -236,7 +236,7 @@
   {
    "name": "set_grains",
    "title": "Change the grains",
-   "description": "Change the granular layer: its settings by name (settings, as get_context shows them under grains.settings), its grain window by name (window), whether it follows the take's chord changes (followChords), its engine (engine: Cloud, the texture, or Clock, grains on a clock of their own), whether the Clock plays the beat groups (groups), whether the Clock's grains repeat the note at their beat group's head (repeat), and/or switch it on or off (on; it needs a recorded loop). Settings left out stay. For example {\"settings\": {\"morph\": 0.1, \"pitch\": -12}, \"window\": \"Swell\", \"on\": true} makes an octave-down drone, and {\"engine\": \"Clock\", \"groups\": true, \"settings\": {\"length\": 0.5}, \"on\": true} a grain on every beat group (call describe with topic grains first). Values out of range are held to it and listed in the answer's corrections; a name that is no setting refuses the call. Every change can be taken back with revert.",
+   "description": "Change the granular layer: its settings by name (settings, as get_context shows them under grains.settings), its grain window by name (window), whether it follows the take's chord changes (followChords), its engine (engine: Cloud, the texture, or Clock, grains on a clock of their own), whether the Clock plays the beat groups (groups), what the Clock's grains read (reads: Where it plays, Repeat or Shuffle), and/or switch it on or off (on; it needs a recorded loop). Settings left out stay. For example {\"settings\": {\"morph\": 0.1, \"pitch\": -12}, \"window\": \"Swell\", \"on\": true} makes an octave-down drone, and {\"engine\": \"Clock\", \"groups\": true, \"settings\": {\"length\": 0.5}, \"on\": true} a grain on every beat group (call describe with topic grains first). Values out of range are held to it and listed in the answer's corrections; a name that is no setting refuses the call. Every change can be taken back with revert.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -260,9 +260,9 @@
       "type": "boolean",
       "description": "The Clock: true, a grain per beat group of the reading as long as its group; false, division grains a beat."
      },
-     "repeat": {
-      "type": "boolean",
-      "description": "The Clock: true, every grain reads the note at the head of its beat group (on the grid the group's note struck again; in the pulsars a tone on the root in that note's colour); false, where the loop plays."
+     "reads": {
+      "type": "string",
+      "description": "The Clock: Where it plays (every grain reads where the loop is), Repeat (the note at the head of its beat group: on the grid the group's note struck again; in the pulsars a tone on the root in that note's colour) or Shuffle (each pulse a note of the take drawn at random, the same every pass; a new order each time it is chosen)."
      },
      "on": {
       "type": "boolean",

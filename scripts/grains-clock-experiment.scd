@@ -24,11 +24,14 @@
 //   10-ramp-today        Rate from 0 to 1 over the passes, today's graph
 //   11-ramp-new          the same with repeat, accent and level
 //
-// The duo chose repeat and level (2026-11-28); they are built into the Clock
-// (LooperSynthDefs.grainClockGraph: `repeat`, the make-up by `winPow`), and
-// four more renders play them as built, to hear against 06, 07, 09 and 11:
-//   12..15-built-*       the level, Repeat (no accent: not chosen), the tone
-//                        repeated, the ramp
+// The duo chose repeat and level (2026-11-28), then shuffle and accent; they
+// are built into the Clock (LooperSynthDefs.grainClockGraph: `reads`, the
+// make-up by `winPow`, `accent`), and these play them as built, to hear
+// against 06, 07, 08, 09 and 11:
+//   12..15-built-*       the level, Repeat, the tone repeated, the ramp
+//   16-built-shuffle-octave-up   Shuffle as built (its order the same every
+//                        pass, unlike 08's), accent 0.4
+//   17-built-repeat-accent       07 as built
 // "Today" (01-05, 10) is the Clock as it was until then: the prototype at its
 // defaults, which rendered it sample for sample (checked on 2026-11-28,
 // against the graph of then).
@@ -263,8 +266,9 @@ protoArgs = { |p, extra|
 
 // ...and the Clock's as built: what the window keeps, Repeat (0 or 1)
 // reading the group heads on their notes.
-builtArgs = { |p, repeat|
-    argsOf.(p) ++ [\winPow, LooperGrains.windowPower(p[\env]), \repeat, repeat, \repeatBuf, 9]
+builtArgs = { |p, reads, accent = 0|
+    argsOf.(p) ++ [\winPow, LooperGrains.windowPower(p[\env]), \reads, reads, \repeatBuf, 9,
+        \shuffleBuf, 15, \shuffleSlots, LooperSynthDefs.shuffleSlots, \accent, accent]
 };
 
 // One render: the grains' def and args, Rate ramped or not, into <name>.wav
@@ -285,7 +289,10 @@ render = { |name, def, args, ramp = false|
         [0.0, [\b_alloc, 7, 64, 1]], [0.0, [\b_setn, 7, 0, 64] ++ grid[\lens]],
         [0.0, [\b_alloc, 8, 256, 1]], [0.0, [\b_setn, 8, 0, 256] ++ beatStarts],
         [0.0, [\b_alloc, 9, 64, 1]], [0.0, [\b_setn, 9, 0, 64] ++ holdHeads],
-        [0.0, [\b_alloc, 14, 256, 1]], [0.0, [\b_setn, 14, 0, 256] ++ (attackSecs ++ (0 ! (256 - attackSecs.size)))]
+        [0.0, [\b_alloc, 14, 256, 1]], [0.0, [\b_setn, 14, 0, 256] ++ (attackSecs ++ (0 ! (256 - attackSecs.size)))],
+        // Shuffle's table as the app draws it (one seed: the same every render).
+        [0.0, [\b_alloc, 15, LooperSynthDefs.shuffleSlots, 1]],
+        [0.0, [\b_setn, 15, 0, LooperSynthDefs.shuffleSlots] ++ LooperGrains.shuffleTable(attackSecs, LooperSynthDefs.shuffleSlots, 20261128)]
     ] ++ envs.collect { |w, i| [0.0, [\b_alloc, 10 + i, 1024, 1]] } ++ envs.collect { |w, i| [0.0, [\b_setn, 10 + i, 0, 1024] ++ w] } ++ [
         [0.0, [\s_new, \cxPhase, 1000, 1, 0, \rampSecs, (nPasses - 3) * loopDur, \ramp, if(ramp) { 1 } { 0 }]],
         [0.0, [\s_new, def.name, 1001, 1, 0] ++ args.asOSCArgArray]
@@ -376,7 +383,9 @@ report.("compRef " ++ compRef.round(0.01) ++ ": Level 1 on the Clock (with the l
     ["12-built-level-8ths-ticks", defBuilt, builtArgs.(ticks, 0), false, nil],
     ["13-built-repeat", defBuilt, builtArgs.(ticks.copy.putAll((length: 0.7)), 1), false, nil],
     ["14-built-tone-repeated", defBuilt, builtArgs.(rootBass, 1), false, f0],
-    ["15-built-ramp-repeat", defBuilt, builtArgs.(rampSet, 1), true, f0 * 2]
+    ["15-built-ramp-repeat", defBuilt, builtArgs.(rampSet, 1), true, f0 * 2],
+    ["16-built-shuffle-octave-up", defBuilt, builtArgs.(ticks.copy.putAll((division: 1, length: 0.9, pitch: 12)), 2, 0.4), false, nil],
+    ["17-built-repeat-accent", defBuilt, builtArgs.(ticks.copy.putAll((length: 0.7)), 1, 0.6), false, nil]
 ].do { |v|
     var g = render.(v[0], v[1], v[2], v[3]), end = g.size / sr, line, fq = v[4];
     line = v[0] ++ ": the grains " ++ (rmsDb.(g, 1, end - 0.5) - loopRms).round(0.1) ++ " dB against the loop (Cloud's default "

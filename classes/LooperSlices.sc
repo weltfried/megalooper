@@ -175,6 +175,10 @@ LooperSlices {
     // The slice start nearest loop frame `frame` within `within` frames (round
     // the seam), or nil: where a roll's window starts on a note
     // (LooperRoll).
+    // Every note's start in the loop as it is now (frames, rising), or nil
+    // with none found yet: Shuffle draws from them (LooperGrains).
+    noteStarts { ^this.prAllStarts !? { |a| a.asArray.sort } }
+
     startNear { |frame, within|
         var n = looper.loopFrames, all = this.prAllStarts, best, d;
         if(all.isNil or: { n <= 0 }) { ^nil };

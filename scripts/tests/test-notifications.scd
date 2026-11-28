@@ -62,9 +62,9 @@ check.("Looper", Looper.notifications, saidIn.(["Looper.sc"] ++ looperParts.coll
 // Grains' Clock engine and its four controls; 79 the same day: the pulsars.
 // 84 since 2026-11-27: the loop's notes (notes backwards and its arm, the
 // note length and shape, the slices; LooperSlices). 87 the same day: the
-// roll, its drums and where it is (LooperRoll). 88 since 2026-11-28: the
-// Clock's Repeat.
-~tEq.("the Looper lists 88 notifications", Looper.notifications.size, 88);
+// roll, its drums and where it is (LooperRoll). 89 since 2026-11-28: what
+// the Clock reads (where the loop plays, Repeat, Shuffle) and its accent.
+~tEq.("the Looper lists 89 notifications", Looper.notifications.size, 89);
 // MegaSA's parts likewise (step 9).
 saParts = ["MegaSAMixer", "MegaSAStateJobs", "MegaSAGraph"];
 check.("MegaSA", MegaSA.notifications, saidIn.(["MegaSA.sc"] ++ saParts.collect { |n| n ++ ".sc" }));

@@ -871,12 +871,15 @@ Routine {
                 == ["Clock: groups", "Clock: 2 a beat", "Clock: 1/2 a beat"],
             [~performGrainChipWords.(0.7, 0, 0, false, 1, true, 1).first, ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2).first,
                 ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 0.5).first].asString);
-        ok.("...and with Repeat, said in that chip, not a chip of its own",
-            [~performGrainChipWords.(0.7, 0, 0, false, 1, true, 1, 0, true), ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2, 0, true).first,
-                ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2, 0.6, true).first, ~performGrainChipWords.(0.7, 0, 0, false, 0, false, 2, 0, true).first]
-                == [["Repeat: groups", "Pitch 0 st", "Hann window"], "Repeat: 2 a beat", "Pulsars 60 %, repeat", "Toward pulse"],
-            [~performGrainChipWords.(0.7, 0, 0, false, 1, true, 1, 0, true), ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2, 0, true).first,
-                ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2, 0.6, true).first, ~performGrainChipWords.(0.7, 0, 0, false, 0, false, 2, 0, true).first].asString);
+        ok.("...and what it reads, said in that chip, not a chip of its own",
+            [~performGrainChipWords.(0.7, 0, 0, false, 1, true, 1, 0, 1), ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2, 0, 2).first,
+                ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2, 0.6, 1).first, ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2, 0.6, 2).first,
+                ~performGrainChipWords.(0.7, 0, 0, false, 0, false, 2, 0, 1).first]
+                == [["Repeat: groups", "Pitch 0 st", "Hann window"], "Shuffle: 2 a beat", "Pulsars 60 %, repeat", "Pulsars 60 %, shuffle",
+                    "Toward pulse"],
+            [~performGrainChipWords.(0.7, 0, 0, false, 1, true, 1, 0, 1), ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2, 0, 2).first,
+                ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2, 0.6, 1).first, ~performGrainChipWords.(0.7, 0, 0, false, 1, false, 2, 0.6, 2).first,
+                ~performGrainChipWords.(0.7, 0, 0, false, 0, false, 2, 0, 1).first].asString);
         fit =~performChipFit.("Break/Repeat · Bit + Comb + BPF + Rev", 100);
         ok.("words too long for a chip are drawn smaller, and cut short only at 11 px",
             (fit[0].size == 11) and: { fit[1].endsWith("…") } and: { fit[1].bounds(fit[0]).width <= 100 }
@@ -893,7 +896,7 @@ Routine {
             [~performChipNames[\cutVoices], ~performChipLit[\cutVoices], ~performCutVoicesLabel.string].asString);
         ok.("the Grains column: its shape as chips, lit as the grains are, no line at the foot",
             (~performChipNames[\grainShape] == ~performGrainChipWords.(l.granularMorph, l.granularPitch, l.granularEnv, l.granularFollowChords,
-                l.granularEngine, l.granularGroups, l.granularDivision, l.granularPulsar, l.granularRepeat))
+                l.granularEngine, l.granularGroups, l.granularDivision, l.granularPulsar, l.granularReads))
                 and: { ~performChipLit[\grainShape] == (l.granularOn == true) } and: { ~performColumns[\grain][\note].isNil }
                 and: { ~performChipHeights[\grainShape] == ~performChipsHeight.(~performChipNames[\grainShape].size) },
             [~performChipNames[\grainShape], ~performChipLit[\grainShape]].asString);

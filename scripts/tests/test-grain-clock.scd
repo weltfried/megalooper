@@ -179,7 +179,7 @@ var stubBuf = { |n| (bufnum: n, setn: { |self ... args| self }) };
 // A buffer that keeps what it was last sent.
 var recBuf = { |n| (bufnum: n, setn: { |self, at, vals| self[\sent] = vals; self }) };
 var r78 = (numerator: 7, denominator: 8, tau: 0.25, sub: 1, k: 2, n: 14, loopDur: 3.5, bpm: 120);
-var l, g, heads, asked = List.new, said = List.new, rb;
+var l, g, heads, asked = List.new, said = List.new, rb, sb, t1, t2, seed;
 // What a window keeps of the level it reads: its mean square.
 ~tEqArray.("the windows' power: Hann 3/8, Plateau, Percussive and Swell (the same shape reversed)",
     (0 .. 3).collect { |i| LooperGrains.windowPower(i) }, [0.375, 0.8125, 0.125, 0.125], 0.002);
@@ -196,6 +196,19 @@ heads = LooperGrains.repeatHeads(g, { |f, within| asked.add(within);
 ~tEq.("...a value for every slot, 0 past the groups", [heads.size, heads.drop(6).asSet.asArray],
     [LooperSynthDefs.groupSlots, [0]]);
 
+// Shuffle's table: a note for every slot, drawn by the seed.
+t1 = LooperGrains.shuffleTable([0.02, 1.77, 2.5], 1024, 12345);
+~tEq.("Shuffle: a note for each of the slots, every one a note of the take", [t1.size, t1.asSet.asArray.sort], [1024, [0.02, 1.77, 2.5]]);
+~tEq.("...the same seed, the same order (it repeats every pass)", LooperGrains.shuffleTable([0.02, 1.77, 2.5], 1024, 12345), t1);
+t2 = LooperGrains.shuffleTable([0.02, 1.77, 2.5], 1024, 54321);
+~tAssert.("...another seed, another order", t1 != t2);
+~tAssert.("...each note drawn about as often (a third of the slots each, within 5 %)",
+    [0.02, 1.77, 2.5].every { |n| ((t1.occurrencesOf(n) / 1024) - (1 / 3)).abs < 0.05 },
+    [0.02, 1.77, 2.5].collect { |n| t1.occurrencesOf(n) }.asString);
+~tEq.("...no notes: the fallback's points", LooperGrains.shuffleTable(nil, 8, 7, [0.5, 1.0]).asSet.asArray.sort, [0.5, 1.0]);
+~tEq.("...a seed of 2147483646 still draws (Floats: no Integer overflow)",
+    LooperGrains.shuffleTable([1, 2], 64, 2147483646).every { |x| (x == 1) or: { x == 2 } }, true);
+
 // On a Looper: the Clock's args, the switch, the window's power.
 l = ~tLooper.();
 ~tPut.(l, \state, \playing);
@@ -207,18 +220,33 @@ l = ~tLooper.();
 ~tPut.(l, \lensBuf, stubBuf.(72));
 rb = recBuf.(73);
 ~tPut.(l, \repeatBuf, rb);
+sb = recBuf.(74);
+~tPut.(l, \shuffleBuf, sb);
 l.slicesPart.instVarPut(\starts, [960, 84960, 120000]);
 l.slicesPart.instVarPut(\period, 168000);
-l.addDependant({ |who, what, val| if(what == \granularRepeat) { said.add(val) } });
+l.addDependant({ |who, what, val| if(what == \granularReads) { said.add(val) } });
 l.granularEngine = 1;
 l.toggleGranular;
 g = ~tGet.(l, \granularSynth);
-~tEq.("the Clock starts reading where the loop plays, its repeat buffer given, made up for Hann",
-    [\repeat, \repeatBuf, \winPow].collect { |k| ~tLastSet.(l, g, k) }, [0, 73, 0.375]);
+~tEq.("the Clock starts reading where the loop plays, its Repeat and Shuffle buffers given, made up for Hann, no accent",
+    [\reads, \repeatBuf, \shuffleBuf, \shuffleSlots, \winPow, \accent].collect { |k| ~tLastSet.(l, g, k) },
+    [0, 73, 74, 1024, 0.375, 0]);
 ~tEqArray.("...the buffer holds the group heads on their notes (20 ms after 0 and 1.75 s)",
     rb[\sent].keep(6), [0.02, 0.5, 1.0, 1.77, 2.25, 2.75], 1e-9);
-l.granularRepeat = true;
-~tEq.("Repeat on: the synth told, and said", [~tLastSet.(l, g, \repeat), l.granularRepeat, said.asArray], [1, true, [true]]);
+l.granularReads = 1;
+~tEq.("Repeat: the synth told, and said", [~tLastSet.(l, g, \reads), l.granularReads, said.asArray], [1, 1, [1]]);
+sb[\sent] = nil;
+l.granularReads = 2;
+seed = l.grainsPart.shuffleSeed;
+~tEq.("Shuffle: the synth told, a table drawn from the take's notes (0.02, 1.77, 2.5 s) by its seed",
+    [~tLastSet.(l, g, \reads), sb[\sent]], [2, LooperGrains.shuffleTable([0.02, 1.77, 2.5], 1024, seed)]);
+l.granularReads = 2;
+~tAssert.("...chosen again: another order", (l.grainsPart.shuffleSeed != seed) and: { sb[\sent] != LooperGrains.shuffleTable([0.02, 1.77, 2.5], 1024, seed) });
+l.granularReads = 9;
+~tEq.("...past the names: held to Shuffle", l.granularReads, 2);
+l.granularAccent = 0.6;
+l.granularAccent = 3;
+~tEq.("the accent reaches the synth, held to 0..1", [~tLastSet.(l, g, \accent), l.granularAccent], [1, 1]);
 l.granularEnv = 2;
 ~tEqArray.("a Percussive window: what it keeps reaches the Clock", [~tLastSet.(l, g, \winPow)], [0.125], 0.002);
 rb[\sent] = nil;
@@ -226,6 +254,8 @@ l.slicesPart.instVarPut(\starts, [960, 48960]);
 l.slicesPart.sync;
 ~tEqArray.("the slices moved: where Repeat reads moves with them (a note 20 ms after 1.0 s now)",
     rb[\sent].keep(3), [0.02, 0.5, 1.02], 1e-9);
+~tEq.("...and Shuffle draws from the new notes, in the same order", sb[\sent],
+    LooperGrains.shuffleTable([0.02, 1.02], 1024, l.grainsPart.shuffleSeed));
 l.granularEngine = 0;
 rb[\sent] = nil;
 l.slicesPart.sync;
@@ -238,17 +268,22 @@ l.toggleGranular;
 // ---- presets ---------------------------------------------------------------------
 {
 var l = ~tLooper.(), data, clean, warnings = List.new;
-l.granularRepeat = true;
-data = l.granularPresetData("repeat");
-~tEq.("a preset keeps Repeat, and reads it back", [data[\repeat], l.prValidateGranularPreset(data, warnings)[\repeat]],
-    [true, true]);
+l.granularReads = 2;
+l.granularAccent = 0.4;
+data = l.granularPresetData("shuffle");
+~tEq.("a preset keeps what the Clock reads, by name, and its accent, and reads them back",
+    [data[\reads], data[\accent], l.prValidateGranularPreset(data, warnings)[\reads], l.prValidateGranularPreset(data, warnings)[\accent]],
+    ["Shuffle", 0.4, 2, 0.4]);
+data.removeAt(\reads); data.removeAt(\accent);
+~tEq.("...one from before them reads where the loop plays, every grain as loud, without a warning",
+    [l.prValidateGranularPreset(data, warnings)[\reads], l.prValidateGranularPreset(data, warnings)[\accent], warnings.size], [0, 0.0, 0]);
+data[\repeat] = true;
+~tEq.("...one of Repeat's first build (repeat: true) repeats", l.prValidateGranularPreset(data, warnings)[\reads], 1);
 data.removeAt(\repeat);
-~tEq.("...one from before it reads where the loop plays, without a warning",
-    [l.prValidateGranularPreset(data, warnings)[\repeat], warnings.size], [false, 0]);
-data[\repeat] = "yes";
-~tEq.("...one that is no flag: off, and said", [l.prValidateGranularPreset(data, warnings)[\repeat], warnings.size], [false, 1]);
-l.applyGranularPreset(l.granularPresetData("x").put(\repeat, false));
-~tEq.("...applied, it sets Repeat", l.granularRepeat, false);
+data[\reads] = "Backwards";
+~tEq.("...an unknown one reads where the loop plays, and is said", [l.prValidateGranularPreset(data, warnings)[\reads], warnings.size], [0, 1]);
+l.applyGranularPreset(l.granularPresetData("x").put(\reads, "Repeat"));
+~tEq.("...applied, it sets what the Clock reads", l.granularReads, 1);
 warnings = List.new;
 l.granularEngine = 1;
 l.granularGroups = true;

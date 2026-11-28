@@ -53,6 +53,11 @@
 //             the grid's after its last (on 0.05 s: one more doubling)
 //   perBeat   Per beat from 1 to 4 a second in: no burst, the new grid's
 //             pulses on it (every 0.0625 s)
+//   shuffle*  Shuffle: every grain reads its pulse's note from the table
+//             (its group's, with Groups), the same the next pass; a
+//             doubling plays its pulse's note twice
+//   accent    7/8's groups at two grains a beat, accent 0.5: each grain
+//             1 - 0.5 x where it starts in its group
 //
 // One render (scsynth -N on a far port); exits 0 if every check passed.
 (
@@ -108,6 +113,9 @@ var readOut = { |duty| [\bufnum, 8, \amp, duty.sqrt / LooperSynthDefs.clockLevel
 var g78 = [\headsBuf, 2, \lensBuf, 3, \groupCount, 3, \repeatBuf, 9];
 // Downbeats a take might have, at no round time: 7/8's heads moved by them.
 var oddOffsets = [0.123457, 0.0731, 0.31416, 0.05555];
+// Shuffle's table (buffer 30): a mark of its own for every slot, inside the loop.
+var marks = (0 .. (LooperSynthDefs.shuffleSlots - 1)).collect { |k| ((k * 0.37) % 1.3) + 0.01 };
+var shuffled = [\shuffleBuf, 30, \shuffleSlots, LooperSynthDefs.shuffleSlots];
 var chans, ramp = tmp +/+ "ramp.wav", score, cmd, said, sf, data, chan, idx, grains, grainsR, refAt, on, gaps, lens, cv, n, x;
 var inGroup, rms, want, gOf, readsOf, handAt;
 
@@ -116,21 +124,25 @@ cases = cases ++ levels.collect { |v|
         \winPow, if(v[2].isNil) { 1 } { LooperGrains.windowPower(v[2]) }]]
 } ++ [
     [\plays, 2, 0, [\tau, 0.25, \division, 2, \length, 0.5] ++ readOut.(0.5)],
-    [\repeatGroups, 1.4, 0, [\tau, 0.2, \division, 2, \length, 0.5, \repeat, 1] ++ g78 ++ readOut.(0.5)],
-    [\repeatPos, 1.4, 0, [\tau, 0.2, \division, 2, \length, 0.5, \repeat, 1, \position, 0.25] ++ g78 ++ readOut.(0.5)],
-    [\repeatBeats, 2, 0, [\tau, 0.25, \division, 2, \length, 0.5, \repeat, 1] ++ readOut.(0.5)],
-    [\repeatTone, 1.4, 0, [\tau, 0.2, \division, 1, \length, 0.5, \pulsar, 1, \repeat, 1] ++ rootA ++ g78 ++ readOut.(0.5)]
+    [\repeatGroups, 1.4, 0, [\tau, 0.2, \division, 2, \length, 0.5, \reads, 1] ++ g78 ++ readOut.(0.5)],
+    [\repeatPos, 1.4, 0, [\tau, 0.2, \division, 2, \length, 0.5, \reads, 1, \position, 0.25] ++ g78 ++ readOut.(0.5)],
+    [\repeatBeats, 2, 0, [\tau, 0.25, \division, 2, \length, 0.5, \reads, 1] ++ readOut.(0.5)],
+    [\repeatTone, 1.4, 0, [\tau, 0.2, \division, 1, \length, 0.5, \pulsar, 1, \reads, 1] ++ rootA ++ g78 ++ readOut.(0.5)]
 ] ++ oddOffsets.collect { |off, i|
     [
-        [(\repeatOdd ++ i).asSymbol, 1.4, 0, [\tau, 0.2, \division, 2, \length, 0.5, \repeat, 1, \gridOffset, off,
+        [(\repeatOdd ++ i).asSymbol, 1.4, 0, [\tau, 0.2, \division, 2, \length, 0.5, \reads, 1, \gridOffset, off,
             \headsBuf, 20 + (i * 2), \lensBuf, 3, \groupCount, 3, \repeatBuf, 21 + (i * 2)] ++ readOut.(0.5)],
         // ...and with no groups: its beats
-        [(\repeatOddBeats ++ i).asSymbol, 2, 0, [\tau, 0.25, \division, 2, \length, 0.5, \repeat, 1, \gridOffset, off]
+        [(\repeatOddBeats ++ i).asSymbol, 2, 0, [\tau, 0.25, \division, 2, \length, 0.5, \reads, 1, \gridOffset, off]
             ++ readOut.(0.5)]
     ]
 }.flatten(1) ++ [
     [\passage, 1.4, 0.37, [\tau, 0.2, \division, 1, \length, 0.5, \gridOffset, 0.123457] ++ readOut.(0.5)],
-    [\perBeat, 2, 0, [\tau, 0.25, \division, 1, \length, 0.5] ++ readOut.(0.5)]
+    [\perBeat, 2, 0, [\tau, 0.25, \division, 1, \length, 0.5] ++ readOut.(0.5)],
+    [\shuffleGrid, 2, 0, [\tau, 0.25, \division, 2, \length, 0.5, \reads, 2] ++ shuffled ++ readOut.(0.5)],
+    [\shuffleGroups, 1.4, 0, [\tau, 0.2, \groups, 1, \length, 0.5, \reads, 2] ++ g78 ++ shuffled ++ readOut.(0.5)],
+    [\shuffleDoubled, 2, 0, [\tau, 0.25, \division, 1, \length, 0.5, \reads, 2, \pulsar, 0.25] ++ shuffled ++ readOut.(0.5)],
+    [\accent, 1.4, 0, [\tau, 0.2, \division, 2, \length, 0.5, \accent, 0.5] ++ g78 ++ readOut.(0.5)]
 ];
 chans = (cases.size + 1) * 2;
 
@@ -162,6 +174,7 @@ score = [
     [0.0, [\b_alloc, 4, slots, 1]], [0.0, [\b_setn, 4, 0, slots] ++ (1e9 ! slots)],
     [0.0, [\b_alloc, 5, slots, 1]], [0.0, [\b_setn, 5, 0, slots] ++ (0 ! slots)],
     [0.0, [\b_allocRead, 8, ramp]],
+    [0.0, [\b_alloc, 30, LooperSynthDefs.shuffleSlots, 1]], [0.0, [\b_setn, 30, 0, LooperSynthDefs.shuffleSlots] ++ marks],
 ] ++ oddOffsets.collect { |off, i| [
     [0.0, [\b_alloc, 20 + (i * 2), slots, 1]],
     [0.0, [\b_setn, 20 + (i * 2), 0, slots] ++ ([0, 0.4, 0.8] + off) ++ (1e9 ! (slots - 3))],
@@ -388,6 +401,31 @@ if(sf.isNil) {
         (x.size > 20) and: { x.every { |t| var p = if(t < 1.0) { 0.25 } { 0.0625 }; ((t / p) - (t / p).round).abs < (2 / sr / p) } }
             and: { lens.every { |d| d > 0.06 } },
         lens.round(0.0001).asString);
+    "-- Shuffle and the accent".postln;
+    x = readsOf.(\shuffleGrid, { |t| marks[(t.mod(2) / 0.125).floor.asInteger] });
+    ok.("Shuffle: every grain reads its pulse's note from the table",
+        (x.size > 20) and: { x.every { |p| (p[1] - p[2]).abs < 0.001 } },
+        x.reject { |p| (p[1] - p[2]).abs < 0.001 }.keep(4).round(0.001).asString);
+    // (From 2.1 s: the first pass has no grain on the loop's start.)
+    ok.("...and the next pass the same notes in the same order",
+        x.select { |p| p[0] >= 2.1 }.every { |p| x.any { |q| (((q[0] + 2) - p[0]).abs < 0.001) and: { (q[1] - p[1]).abs < 0.001 } } }
+            and: { x.count { |p| p[0] >= 2.1 } > 4 }, x.size.asString);
+    x = readsOf.(\shuffleGroups, { |t| marks[gOf.(t)] });
+    ok.("...with Groups, its group's note", (x.size >= 6) and: { x.every { |p| (p[1] - p[2]).abs < 0.001 } },
+        x.round(0.001).asString);
+    x = readsOf.(\shuffleDoubled, { |t| marks[(t.mod(2) / 0.25).floor.asInteger] });
+    ok.("...doubled by Rate (a grain every 0.125 s): each beat's note twice (still its pulse of the Per beat grid)",
+        (x.size > 20) and: { x.every { |p| (p[1] - p[2]).abs < 0.001 } },
+        x.reject { |p| (p[1] - p[2]).abs < 0.001 }.keep(4).round(0.001).asString);
+    // The accent: each grain's level, the right side at its start.
+    x = { var r = chan.(idx.(\accent), 1), out = List.new;
+        (1 .. (r.size - 3)).do { |f| if((r[f] > 0.2) and: { r[f - 1] <= 0.2 }) { out.add([(f - refAt) / sr, r[f + 2]]) } };
+        out.asArray }.value;
+    want = { |t| var p = (t + 0.001).mod(1.4), g = gOf.(t), head = [0, 0.4, 0.8][g], len = [0.4, 0.4, 0.6][g];
+        1 - (0.5 * ((p - head) / len)) };
+    ok.("Accent 0.5: each grain 1 - 0.5 x where it starts in its group (1, 0.875, 0.75, 0.625; 1, 0.917 ... in the three)",
+        (x.size > 20) and: { x.every { |p| (p[1] - want.(p[0])).abs < 0.005 } },
+        x.keep(8).collect { |p| [p[0].round(0.001), p[1].round(0.001), want.(p[0]).round(0.001)] }.asString);
     [osc, wav, src, ramp].do { |f| if(File.exists(f)) { File.delete(f) } };
     File.delete(tmp);
     "".postln;

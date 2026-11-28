@@ -609,17 +609,17 @@ got = ask.(r, "{\"command\": \"set_grains\", \"args\": {\"followChords\": true}}
     [got.at("ok"), l.granularFollowChords, got.at("result").at("followChords"), r.changeCount], [true, true, true, 3]);
 ~tAssert.("...describe says what following the chords does",
     MegaRemote.describe("grains", ()).at("about").contains("followChords"));
-got = ask.(r, "{\"command\": \"set_grains\", \"args\": {\"repeat\": true}}");
-~tEq.("set_grains makes the Clock's grains repeat their group's note when asked, and the context says so",
-    [got.at("ok"), l.granularRepeat, got.at("result").at("repeat"), r.changeCount], [true, true, true, 4]);
-~tEq.("...refused, changing nothing, when repeat is no flag",
-    [ask.(r, "{\"command\": \"set_grains\", \"args\": {\"repeat\": \"yes\"}}").at("ok"), r.changeCount, l.granularRepeat],
-    [false, 4, true]);
-~tAssert.("...describe says what repeat does", MegaRemote.describe("grains", ()).at("about").contains("repeat true"));
+got = ask.(r, "{\"command\": \"set_grains\", \"args\": {\"reads\": \"shuffle\"}}");
+~tEq.("set_grains sets what the Clock's grains read, by name, and the context says so",
+    [got.at("ok"), l.granularReads, got.at("result").at("reads"), r.changeCount], [true, 2, "Shuffle", 4]);
+~tEq.("...refused, changing nothing, when it is no such thing",
+    [ask.(r, "{\"command\": \"set_grains\", \"args\": {\"reads\": \"backwards\"}}").at("ok"), r.changeCount, l.granularReads],
+    [false, 4, 2]);
+~tAssert.("...describe says what Repeat and Shuffle do", MegaRemote.describe("grains", ()).at("about").contains("reads Shuffle"));
 got = ask.(r, "{\"command\": \"revert\", \"args\": {\"count\": 4}}");
-~tEq.("revert puts the grains back as they were, window, chords and repeat too",
-    [got.at("ok"), MegaFiles.json(MegaRemote.grainsOf(l)) == before, l.granularEnv, l.granularFollowChords, l.granularRepeat],
-    [true, true, 0, false, false]);
+~tEq.("revert puts the grains back as they were, window, chords and what the Clock reads too",
+    [got.at("ok"), MegaFiles.json(MegaRemote.grainsOf(l)) == before, l.granularEnv, l.granularFollowChords, l.granularReads],
+    [true, true, 0, false, 0]);
 
 // ---- the cutter
 cutBefore = MegaFiles.json(MegaRemote.cutterOf(l));

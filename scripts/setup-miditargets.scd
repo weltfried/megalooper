@@ -106,7 +106,7 @@
         granularPitch: "Pitch", granularDetune: "Pitch", granularSize: "Grain", granularDensity: "Grain",
         granularSizeRand: "Grain", granularEnv: "Grain",
         granularPosition: "Read position", granularScan: "Read position", granularSpray: "Read position",
-        granularScatter: "Clock", granularLength: "Clock", granularDivision: "Clock", granularGroups: "Clock",
+        granularScatter: "Clock", granularLength: "Clock", granularAccent: "Clock", granularDivision: "Clock", granularGroups: "Clock",
         granularEngine: "Engine", granularPulsar: "Pulsars", granularMask: "Pulsars", granularOctave: "Pulsars");
     // Megalooper SA's drums, or nil: no SA, or a MegaSA from before it had
     // them. An Event standing in for MegaSA answers `drums` by key.
@@ -370,12 +370,13 @@
             get: { ~looper !? { |l| l.granularGroups.binaryValue } },
             set: { |i| ~looper !? { |l| l.granularGroups = i == 1 } },
             available: looper)));
-        // What the Clock's grains read: where the loop plays, or the note at
-        // their beat group's head (Repeat).
-        add.('looper.granularRepeat', "Where it plays or repeat", "Grains", \choice, choice.((group: "Clock",
-            items: ["Where it plays", "Repeat"],
-            get: { ~looper !? { |l| l.granularRepeat.binaryValue } },
-            set: { |i| ~looper !? { |l| l.granularRepeat = i == 1 } },
+        // What the Clock's grains read: where the loop plays, the note at
+        // their beat group's head (Repeat), or a note drawn for each pulse
+        // (Shuffle: chosen again, another order).
+        add.('looper.granularReads', "Reads", "Grains", \choice, choice.((group: "Clock",
+            items: LooperGrains.readsNames,
+            get: { ~looper !? { |l| l.granularReads } },
+            set: { |i| ~looper !? { |l| l.granularReads = i } },
             available: looper)));
         // The pulsars (docs/dev/microsound.md, Phase B): the tone's octave, and
         // the ramp, a footswitch that runs Rate up over so many loops, or

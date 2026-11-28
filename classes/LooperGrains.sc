@@ -46,10 +46,16 @@ LooperGrains {
     var <granularPulsar = 0;       // 0 the grid .. 0.5 doubled to 16 Hz .. 1 the chord's root
     var <granularMask = 0;         // burst masking: 0 every pulse .. 0.95 a group's first 5 %
     var <granularOctave = 2;       // the tone's octave (MIDI: 2 is C2, 65 Hz)
-    // Repeat (docs/dev/microsound.md, "Uniform, quiet and boring"): every
-    // grain reads the note at its beat group's head instead of where the loop
-    // plays. The Clock's.
-    var <granularRepeat = false;
+    // What the Clock's grains read (docs/dev/microsound.md, "Uniform, quiet
+    // and boring"): 0 where the loop plays, 1 Repeat (the note at their beat
+    // group's head), 2 Shuffle (a note of the take drawn for each pulse,
+    // the same every pass). LooperGrains.readsNames.
+    var <granularReads = 0;
+    // The Clock's accent: 0 every grain as loud, up to 1 the head of each
+    // beat group the loudest, the rest falling through it.
+    var <granularAccent = 0;
+    // Shuffle's draw: a seed for the order, new each time Shuffle is chosen.
+    var <shuffleSeed = 1;
     // The ramp: Rate from where it is to 1 (or back to 0) over so many loops,
     // armed by a footswitch; pressed while it runs, it turns round.
     var <pulsarLoops = 4, <pulsarRamping = false, pulsarRoutine, pulsarTarget;
@@ -57,7 +63,7 @@ LooperGrains {
     // The Clock's own buffers: a Hann window (Warp1 has its own built in, the
     // Clock needs one in a buffer), the reading's group heads and lengths, and
     // where Repeat reads in each group (its head, on the note).
-    var hannBuf, headsBuf, lensBuf, repeatBuf;
+    var hannBuf, headsBuf, lensBuf, repeatBuf, shuffleBuf;
 
     *new { |looper| ^super.newCopyArgs(looper) }
 
@@ -111,6 +117,32 @@ LooperGrains {
     *windowPower { |index|
         var w = if((index ? 0) <= 0) { nil } { LooperGrains.envShapes[index - 1] };
         ^if(w.isNil) { 0.375 } { w.discretize(1024).squared.sum / 1024 }
+    }
+
+    // What the Clock's grains can read, index-aligned with granularReads;
+    // stored in presets by name.
+    *readsNames { ^["Where it plays", "Repeat", "Shuffle"] }
+    *readsHints {
+        ^[
+            "Every grain reads where the loop plays, plus Position: the loop's own note at its own moment.",
+            "Every grain reads the note at the head of its beat group: struck again through the group; in the pulsars a tone.",
+            "Every pulse plays a note of the take drawn at random, the same every pass: the riff's notes in a new order. Choose it again for another."
+        ]
+    }
+
+    // Shuffle's table: for each of `slots` pulses, the start (seconds) of a
+    // note drawn from `notes` (seconds; with none, `fallback`, the grid's own
+    // points), uniformly, by a generator seeded with `seed`: the same seed
+    // the same order. Pure, for the tests.
+    *shuffleTable { |notes, slots, seed, fallback|
+        var from = if(notes.isNil or: { notes.isEmpty }) { fallback ? [0] } { notes };
+        // Park and Miller's minimal standard generator, in Floats: 16807
+        // times x outruns sclang's 32-bit Integer, not a double's 53 bits.
+        var x = ((seed.asInteger.abs % 2147483647) + 1).asFloat;
+        ^Array.fill(slots, {
+            x = (x * 16807) % 2147483647;
+            from[(x / 2147483647 * from.size).floor.asInteger.min(from.size - 1)]
+        })
     }
 
     // Where Repeat reads in each beat group of `g` (groupGrid): its head,
@@ -188,7 +220,9 @@ LooperGrains {
             // Pulsars (an older preset has none: the grid, unmasked, octave 2)
             [\pulsar,   \granularPulsar,     0,     1,    0],
             [\mask,     \granularMask,       0,     0.95, 0],
-            [\octave,   \granularOctave,     1,     4,    2]
+            [\octave,   \granularOctave,     1,     4,    2],
+            // The accent (an older preset has none: every grain as loud)
+            [\accent,   \granularAccent,     0,     1,    0]
         ]
     }
 
@@ -202,6 +236,7 @@ LooperGrains {
         headsBuf = Buffer.alloc(server, LooperSynthDefs.groupSlots, 1);
         lensBuf = Buffer.alloc(server, LooperSynthDefs.groupSlots, 1);
         repeatBuf = Buffer.alloc(server, LooperSynthDefs.groupSlots, 1);
+        shuffleBuf = Buffer.alloc(server, LooperSynthDefs.shuffleSlots, 1);
     }
     fillEnvBufs {
         granularEnvBufs.do { |b, i| b.sendCollection(LooperGrains.envShapes[i].discretize(1024)) };
@@ -218,16 +253,22 @@ LooperGrains {
         this.prSendRepeat(g);
     }
 
-    // Where Repeat reads, from the slices as they are now.
+    // Where Repeat and Shuffle read, from the slices as they are now.
     prSendRepeat { |g|
+        var sr = looper.server.sampleRate ? 48000, grid = g ?? { this.grid };
         repeatBuf !? { |b|
-            b.setn(0, LooperGrains.repeatHeads(g ?? { this.grid }, { |f, within| looper.slicesPart.startNear(f, within) },
-                looper.server.sampleRate ? 48000))
+            b.setn(0, LooperGrains.repeatHeads(grid, { |f, within| looper.slicesPart.startNear(f, within) }, sr))
+        };
+        shuffleBuf !? { |b|
+            b.setn(0, LooperGrains.shuffleTable(looper.slicesPart.noteStarts !? { |a| a / sr },
+                LooperSynthDefs.shuffleSlots, shuffleSeed,
+                Array.fill((looper.loopDuration / grid[\beat]).round.asInteger.clip(1, 256), { |i|
+                    (grid[\offset] + (i * grid[\beat])).mod(looper.loopDuration.max(1e-3)) })))
         };
     }
 
     // The loop's slices changed (LooperSlices.sync: found, moved, cleared):
-    // where Repeat reads moves with them.
+    // where Repeat and Shuffle read moves with them.
     slicesMoved { if(granularEngine == 1) { this.prSendRepeat } }
 
     // The Clock's grid in the loop playing now (groupGrid).
@@ -253,7 +294,7 @@ LooperGrains {
         granularSynth !? { |g| g.free };
         granularSynth = nil;
         granularEnvBufs !? { |bufs| bufs.do { |b| b.free } };
-        [hannBuf, headsBuf, lensBuf, repeatBuf].do { |b| b !? { b.free } };
+        [hannBuf, headsBuf, lensBuf, repeatBuf, shuffleBuf].do { |b| b !? { b.free } };
     }
 
     presetSummary { |data|
@@ -275,7 +316,7 @@ LooperGrains {
             // By name, as the window is.
             engine:  LooperGrains.engineNames[granularEngine].asString,
             groups:  granularGroups,
-            repeat:  granularRepeat
+            reads:   LooperGrains.readsNames[granularReads].asString
         );
         LooperGrains.presetFields.do { |f|
             data[f[0]] = this.perform(f[1]).asFloat;
@@ -360,11 +401,18 @@ LooperGrains {
             { data[\groups].isNil } { false }
             { (data[\groups] == true) or: { data[\groups] == false } } { data[\groups] }
             { warnings.add("groups " ++ data[\groups].asCompileString ++ " is not true or false -> false"); false };
-        // Repeat: a preset from before it plays where the loop plays.
-        clean[\repeat] = case
-            { data[\repeat].isNil } { false }
-            { (data[\repeat] == true) or: { data[\repeat] == false } } { data[\repeat] }
-            { warnings.add("repeat " ++ data[\repeat].asCompileString ++ " is not true or false -> false"); false };
+        // What the Clock reads, by name; a preset from before it reads where
+        // the loop plays, and one of the first build of Repeat (repeat: true,
+        // 2026-11-28 only) repeats.
+        clean[\reads] = (data[\reads] ? "").asString !? { |name|
+            LooperGrains.readsNames.detectIndex { |n| n.toLower == name.toLower }
+        };
+        if(clean[\reads].isNil) {
+            if((data[\reads] ? "").asString.isEmpty.not) {
+                warnings.add("unknown reads '" ++ data[\reads] ++ "' -> " ++ LooperGrains.readsNames[0]);
+            };
+            clean[\reads] = if(data[\repeat] == true) { 1 } { 0 };
+        };
         ^clean
     }
 
@@ -384,7 +432,7 @@ LooperGrains {
         this.granularEnv = clean[\env];
         this.granularFollowChords = clean[\followChords];
         this.granularGroups = clean[\groups];
-        this.granularRepeat = clean[\repeat];
+        this.granularReads = clean[\reads];
         // Last: a running layer changes engine with everything else set.
         this.granularEngine = clean[\engine];
         if(warnings.notEmpty) {
@@ -500,7 +548,9 @@ LooperGrains {
             \scatter, granularScatter, \length, granularLength,
             \pulsar, granularPulsar, \mask, granularMask, \octave, granularOctave,
             \groupCount, g[\count],
-            \repeat, granularRepeat.binaryValue, \repeatBuf, repeatBuf !? { |b| b.bufnum } ? 0,
+            \reads, granularReads, \repeatBuf, repeatBuf !? { |b| b.bufnum } ? 0,
+            \shuffleBuf, shuffleBuf !? { |b| b.bufnum } ? 0, \shuffleSlots, LooperSynthDefs.shuffleSlots,
+            \accent, granularAccent,
             \envbuf, this.clockEnvBuf, \winPow, LooperGrains.windowPower(granularEnv)
         ]
     }
@@ -679,12 +729,23 @@ LooperGrains {
         this.prSetGranular(\length, granularLength, \granularLength);
     }
 
-    // Every grain the note at its beat group's head (true), or where the loop
-    // plays (false, as the Clock always read).
-    granularRepeat_ { |flag|
-        granularRepeat = flag == true;
-        granularSynth !? { |g| g.set(\repeat, granularRepeat.binaryValue) };
-        looper.changed(\granularRepeat, granularRepeat);
+    // What the Clock's grains read (readsNames): where the loop plays,
+    // Repeat, Shuffle. Shuffle chosen, again too, draws a new order (before
+    // the synth reads it: the table goes first).
+    granularReads_ { |val|
+        granularReads = val.asInteger.clip(0, LooperGrains.readsNames.size - 1);
+        if(granularReads == 2) {
+            shuffleSeed = 2147483646.rand + 1;
+            if(granularEngine == 1) { this.prSendRepeat };
+        };
+        granularSynth !? { |g| g.set(\reads, granularReads) };
+        looper.changed(\granularReads, granularReads);
+    }
+
+    // The accent: 0 every grain as loud, up to 1 each group's head the loudest.
+    granularAccent_ { |val|
+        granularAccent = val.clip(0, 1);
+        this.prSetGranular(\accent, granularAccent, \granularAccent);
     }
 
     // ---- Pulsars (docs/dev/microsound.md, Phase B) ----

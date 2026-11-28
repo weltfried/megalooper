@@ -465,9 +465,11 @@ LooperSynthDefs {
     //             clicks as its pulses are dropped, its formant rising as the
     //             pulsaret shortens.
     //
-    // Repeat and the level (docs/dev/microsound.md, "Uniform, quiet and
-    // boring"; the duo chose both by ear, 2026-11-28):
-    //   repeat    1: every grain reads the note at the head of its beat group
+    // What the grains read, the accent and the level (docs/dev/microsound.md,
+    // "Uniform, quiet and boring"; the duo chose them by ear, 2026-11-28):
+    //   reads     0 where the loop plays (+ Position), as the Clock always
+    //             read; 1 Repeat; 2 Shuffle
+    //   Repeat:   every grain reads the note at the head of its beat group
     //             (`repeatBuf`: each group's head in seconds, moved by the
     //             Looper onto the note within 60 ms of it, as the roll's
     //             start is), or with no groups the head of its beat: on the
@@ -478,6 +480,16 @@ LooperSynthDefs {
     //             the 19 Nov take, 0.98 repeated). A grain too short to hold
     //             the attack reads further into the note (repeatInto), or it
     //             would be the quiet before it. Plus Position, as ever.
+    //   Shuffle:  every grain reads the note in `shuffleBuf` (seconds into
+    //             the loop) for its pulse of the Per beat grid (or its group,
+    //             with Groups): shuffleSlots slots, drawn by the Looper from
+    //             the take's notes, so the new order repeats every pass. The
+    //             doublings of the pulsars play their pulse's note again; the
+    //             glide reads the note of the beat it is in. Into the note as
+    //             Repeat reads, plus Position.
+    //   accent    0..1: a grain's level 1 - accent x where it starts in its
+    //             beat group (or beat), so the head is the loudest and 2+2+3
+    //             is heard without Mask
     //   winPow    the window's mean square (LooperGrains.windowPower): what
     //             a grain keeps of the level it reads. The grains are made up
     //             by 1 / sqrt(duty x winPow), at most clockMakeUpMax, times
@@ -492,7 +504,8 @@ LooperSynthDefs {
              pitch=0, detune=0, position=0, sprayMs=0, envbuf=0,
              phaseBus=0, locked=0, rate=1, follow=0, chordPeriod=0,
              division=1, groups=0, scatter=0, length=0.5, gridOffset=0, headsBuf=0, lensBuf=0,
-             pulsar=0, mask=0, octave=2, groupCount=0, dust=0, repeat=0, repeatBuf=0, winPow=0.375|
+             pulsar=0, mask=0, octave=2, groupCount=0, dust=0, reads=0, repeatBuf=0, winPow=0.375,
+             shuffleBuf=0, shuffleSlots=1, accent=0|
             var nv = LooperSynthDefs.grainClockVoices;
             var bufSr = BufSampleRate.kr(bufnum);
             var loopDur = (loopFrames / bufSr).max(1e-3);
@@ -591,7 +604,14 @@ LooperSynthDefs {
             var beatHead = ((tSecs - gridOffset).wrap(0, loopDur) - (inBeat * K2A.ar(tau.max(1e-3)))) + gridOffset;
             var headAt = Select.ar(K2A.ar(groupCount > 0), [beatHead, Index.ar(repeatBuf, gi)]);
             var into = ((LooperSynthDefs.repeatIntoFrom - lenSecs0) / (LooperSynthDefs.repeatIntoFrom - LooperSynthDefs.repeatIntoTo)).clip(0, 1) * LooperSynthDefs.repeatInto;
-            var readAt = Select.ar(K2A.ar(repeat > 0), [readNow, (headAt + into) + K2A.ar(pos * loopDur)]);
+            // Shuffle: the note drawn for the grain's pulse of the Per beat
+            // grid (or its group).
+            var slot = Select.ar(isGroups, [(gx / K2A.ar(base)).floor, gi]).wrap(0, K2A.ar(shuffleSlots.max(1)));
+            var shuffleAt = Index.ar(shuffleBuf, slot);
+            var readAt = Select.ar(K2A.ar(reads.round(1).clip(0, 2)),
+                [readNow, (headAt + into) + K2A.ar(pos * loopDur), (shuffleAt + into) + K2A.ar(pos * loopDur)]);
+            // The accent: the head of a group (or beat) the loudest.
+            var accGain = 1 - (K2A.ar(accent.clip(0, 1)) * where.clip(0, 1));
             // The level: what the window and the duty keep, made up.
             var duty = (lenSecs0 / periodReal).clip(0.02, 8);
             var makeUp = (duty * K2A.ar(winPow.max(0.01))).reciprocal.sqrt.min(LooperSynthDefs.clockMakeUpMax) * LooperSynthDefs.clockLevelRef;
@@ -600,12 +620,13 @@ LooperSynthDefs {
                 var dur = Latch.ar(lenSecs, vt).max(0.002);
                 var ratio = Latch.ar(semis, vt).midiratio;
                 var start = Latch.ar(readAt + (WhiteNoise.ar * K2A.ar(sprayAmt)), vt);
+                var g = Latch.ar(accGain, vt);
                 var x = Sweep.ar(vt, dur.reciprocal);
                 var frame = ((start * bufSr) + Sweep.ar(vt, ratio * bufSr)).wrap(0, loopFrames) + startFrame;
                 // Silent until its first grain: a voice's Sweep runs from the
                 // synth's start, and would play a grain there of its own.
                 var env = BufRd.ar(1, envbuf, x.clip(0, 1) * 1023, 0, 2) * (x < 1) * (PulseCount.ar(vt) > 0);
-                BufRd.ar(2, bufnum, frame, 0, 4) * env
+                BufRd.ar(2, bufnum, frame, 0, 4) * (env * g)
             });
             Out.ar(out, sig * makeUp * Lag.kr(amp.max(0), 0.05));
         }
@@ -626,6 +647,9 @@ LooperSynthDefs {
     *repeatInto { ^0.03 }
     *repeatIntoFrom { ^0.05 }
     *repeatIntoTo { ^0.015 }
+    // Shuffle's slots: a pulse of the Per beat grid each, round the loop (a
+    // loop of more pulses than this repeats its order within a pass).
+    *shuffleSlots { ^1024 }
 
     // The loop's notes (roadmap item 24, docs/dev/sampler.md): the loop cut
     // into slices at its own attacks (LoopSlices), each note shortened
