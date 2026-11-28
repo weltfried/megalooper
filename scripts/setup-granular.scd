@@ -152,6 +152,7 @@
         // The Clock's grid too; the engine stays, as morph does.
         l.granularDivision = 1;
         l.granularGroups = false;
+        l.granularRepeat = false;
         l.granularOctave = 2;
         l.granularEnv = 0;
         l.granularFollowChords = false;

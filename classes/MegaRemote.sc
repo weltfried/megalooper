@@ -902,11 +902,12 @@ MegaRemote {
     // names the context's grains.settings has), its grain window by name
     // (window), whether it follows the take's chords (followChords), its
     // engine by name (engine: Cloud or Clock), whether the Clock plays the
-    // beat groups (groups), and/or the layer on or off (on). Settings are
+    // beat groups (groups), whether its grains repeat the note at their
+    // group's head (repeat), and/or the layer on or off (on). Settings are
     // merged over what plays; a value held to its range is said in the
     // corrections.
     setGrains { |args|
-        var src = source.value, looper = this.prLooper(src), settings, window, on, chords, engine, groups, names, data, label, notes, w;
+        var src = source.value, looper = this.prLooper(src), settings, window, on, chords, engine, groups, repeat, names, data, label, notes, w;
         if(looper.isNil) { ^this.prNoLooper };
         settings = args !? { |a| a.at("settings") };
         window = args !? { |a| a.at("window") };
@@ -914,9 +915,10 @@ MegaRemote {
         chords = args !? { |a| a.at("followChords") };
         engine = args !? { |a| a.at("engine") };
         groups = args !? { |a| a.at("groups") };
+        repeat = args !? { |a| a.at("repeat") };
         if(settings.isNil and: { window.isNil } and: { on.isNil } and: { chords.isNil } and: { engine.isNil }
-            and: { groups.isNil }) {
-            ^this.class.failure("nothing to change: give settings, window, followChords, engine, groups, on, or several")
+            and: { groups.isNil } and: { repeat.isNil }) {
+            ^this.class.failure("nothing to change: give settings, window, followChords, engine, groups, repeat, on, or several")
         };
         names = LooperGrains.presetFields.collect { |f| f[0].asString };
         if(settings.notNil) {
@@ -940,19 +942,22 @@ MegaRemote {
                 ++ LooperGrains.engineNames.join(", "))
         };
         if(groups.notNil and: { groups.isKindOf(Boolean).not }) { ^this.class.failure("groups is true or false") };
+        if(repeat.notNil and: { repeat.isKindOf(Boolean).not }) { ^this.class.failure("repeat is true or false") };
         label = "grains' " ++ [settings !? { "settings" }, window !? { "window" }, chords !? { "chords" },
-            engine !? { "engine" }, groups !? { "groups" }, on !? { "switch" }]
+            engine !? { "engine" }, groups !? { "groups" }, repeat !? { "repeat" }, on !? { "switch" }]
             .reject(_.isNil).join(" and ");
         this.prSnapshot(\grains, label, (preset: looper.granularPresetData("before the AI's change"),
             on: looper.granularOn));
         notes = this.prHeard(looper, {
-            if(settings.notNil or: { window.notNil } or: { chords.notNil } or: { engine.notNil } or: { groups.notNil }) {
+            if(settings.notNil or: { window.notNil } or: { chords.notNil } or: { engine.notNil } or: { groups.notNil }
+                or: { repeat.notNil }) {
                 data = looper.granularPresetData("ai");
                 settings !? { |set| set.keysValuesDo { |k, v| data[k.asSymbol] = v } };
                 window !? { data[\env] = LooperGrains.envNames[this.class.grainWindowIndex(window)] };
                 chords !? { data[\followChords] = chords };
                 engine !? { data[\engine] = LooperGrains.engineNames[this.class.grainEngineIndex(engine)] };
                 groups !? { data[\groups] = groups };
+                repeat !? { data[\repeat] = repeat };
                 looper.applyGranularPreset(data);
             };
             on !? { |flag| if(flag != looper.granularOn) { looper.toggleGranular } };
@@ -1175,6 +1180,7 @@ MegaRemote {
             \followChords, data[\followChords] == true,
             \engine, data[\engine],
             \groups, data[\groups] == true,
+            \repeat, data[\repeat] == true,
             \intensity, looper.intensity
         ])
     }
@@ -1795,7 +1801,10 @@ MegaRemote {
                 "groups true, one grain per beat group (7/8 as 2+2+3, uneven bars bar by bar) as long as its "
                 "group; scatter 0 the grid exactly, 1 a cloud at the same mean rate; length a grain's length as "
                 "a share of its pulse (under 1 gaps, over 1 overlap). The Clock reads where the loop plays "
-                "plus position; morph, size, density, size rand and scan are Cloud's only. Switching engine "
+                "plus position; with repeat true every grain reads the note at the head of its beat group "
+                "instead (on the grid the group's note struck again through it; in the pulsars a tone on the "
+                "root in that note's colour). The Clock plays as loud as Cloud at the same amp, whatever its "
+                "window and length. Morph, size, density, size rand and scan are Cloud's only. Switching engine "
                 "while the grains play changes over at once. The Clock's pulsars: pulsar 0 the grid as set; up "
                 "to 0.5 the grid doubles, on the loop's beats, until it pulses 16 times a second or more; on to "
                 "1 it glides into a tone on the root of the chord the loop plays now (a take of no chords: its "

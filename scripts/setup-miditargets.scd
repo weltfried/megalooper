@@ -370,6 +370,13 @@
             get: { ~looper !? { |l| l.granularGroups.binaryValue } },
             set: { |i| ~looper !? { |l| l.granularGroups = i == 1 } },
             available: looper)));
+        // What the Clock's grains read: where the loop plays, or the note at
+        // their beat group's head (Repeat).
+        add.('looper.granularRepeat', "Where it plays or repeat", "Grains", \choice, choice.((group: "Clock",
+            items: ["Where it plays", "Repeat"],
+            get: { ~looper !? { |l| l.granularRepeat.binaryValue } },
+            set: { |i| ~looper !? { |l| l.granularRepeat = i == 1 } },
+            available: looper)));
         // The pulsars (docs/dev/microsound.md, Phase B): the tone's octave, and
         // the ramp, a footswitch that runs Rate up over so many loops, or
         // back, and turns it round while it runs.

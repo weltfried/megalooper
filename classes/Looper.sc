@@ -521,6 +521,7 @@ Looper {
             granularEngine: [\state, [\index], "the grains' engine (LooperGrains.engineNames: Cloud, Clock)"],
             granularDivision: [\state, [\value], "the Clock's grains per beat"],
             granularGroups: [\state, [\on], "the Clock plays the beat groups"],
+            granularRepeat: [\state, [\on], "the Clock's grains repeat the note at their beat group's head"],
             granularScatter: [\state, [\value], "the Clock's scatter, 0 grid .. 1 cloud"],
             granularLength: [\state, [\value], "the Clock's grain length, a share of its pulse"],
             granularPulsar: [\state, [\value], "the pulsars' rate, 0 the grid .. 1 the chord's root (30 times a second while the ramp runs)"],
@@ -1926,7 +1927,7 @@ Looper {
                 label:   "Granular",
                 format:  LooperGrains.presetFormat,
                 what:    "megalooper granular preset",
-                order:   #[\version, \name, \savedAt, \engine, \env, \followChords, \groups]
+                order:   #[\version, \name, \savedAt, \engine, \env, \followChords, \groups, \repeat]
                     ++ LooperGrains.presetFields.collect { |f| f[0] },
                 version: \granularPresetVersion,
                 data:    \granularPresetData,
@@ -2996,6 +2997,7 @@ Looper {
     granularEngine { ^this.grainsPart.granularEngine }
     granularDivision { ^this.grainsPart.granularDivision }
     granularGroups { ^this.grainsPart.granularGroups }
+    granularRepeat { ^this.grainsPart.granularRepeat }
     granularScatter { ^this.grainsPart.granularScatter }
     granularLength { ^this.grainsPart.granularLength }
     granularPulsar { ^this.grainsPart.granularPulsar }
@@ -3018,6 +3020,7 @@ Looper {
     granularEngine_ { |val| this.grainsPart.granularEngine_(val) }
     granularDivision_ { |val| this.grainsPart.granularDivision_(val) }
     granularGroups_ { |flag| this.grainsPart.granularGroups_(flag) }
+    granularRepeat_ { |flag| this.grainsPart.granularRepeat_(flag) }
     granularScatter_ { |val| this.grainsPart.granularScatter_(val) }
     granularLength_ { |val| this.grainsPart.granularLength_(val) }
     granularPulsar_ { |val| this.grainsPart.granularPulsar_(val) }

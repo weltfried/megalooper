@@ -172,9 +172,84 @@ l.cancelPulsarRamp;
 l.toggleGranular;
 }.value;
 
+// ---- Repeat and the level (docs/dev/microsound.md, "Uniform, quiet and boring") ----
+{
+var buf = { |n| (bufnum: n, numFrames: 48000 * 60, copyData: { |self ... args| self }) };
+var stubBuf = { |n| (bufnum: n, setn: { |self ... args| self }) };
+// A buffer that keeps what it was last sent.
+var recBuf = { |n| (bufnum: n, setn: { |self, at, vals| self[\sent] = vals; self }) };
+var r78 = (numerator: 7, denominator: 8, tau: 0.25, sub: 1, k: 2, n: 14, loopDur: 3.5, bpm: 120);
+var l, g, heads, asked = List.new, said = List.new, rb;
+// What a window keeps of the level it reads: its mean square.
+~tEqArray.("the windows' power: Hann 3/8, Plateau, Percussive and Swell (the same shape reversed)",
+    (0 .. 3).collect { |i| LooperGrains.windowPower(i) }, [0.375, 0.8125, 0.125, 0.125], 0.002);
+~tEq.("...one past the menu, or none, is Hann's", [LooperGrains.windowPower(nil), LooperGrains.windowPower(-1)], [0.375, 0.375]);
+
+// Where Repeat reads: each group's head, moved onto the note within 60 ms.
+g = LooperGrains.groupGrid(r78, 3.5);
+heads = LooperGrains.repeatHeads(g, { |f, within| asked.add(within);
+    // a note 20 ms after the head at 1.75 s, and one 10 ms before the one at 2.75 s
+    case { f == 84000 } { 84960 } { f == 132000 } { 131520 } { nil } }, 48000);
+~tEqArray.("Repeat reads each group's head (7/8 twice: 0, 0.5, 1, 1.75, 2.25, 2.75 s), on its note where one is near",
+    heads.keep(6), [0, 0.5, 1.0, 1.77, 2.25, 2.74], 1e-9);
+~tEq.("...asking for a note within the roll's 60 ms", asked.asSet.asArray, [0.06 * 48000]);
+~tEq.("...a value for every slot, 0 past the groups", [heads.size, heads.drop(6).asSet.asArray],
+    [LooperSynthDefs.groupSlots, [0]]);
+
+// On a Looper: the Clock's args, the switch, the window's power.
+l = ~tLooper.();
+~tPut.(l, \state, \playing);
+~tPut.(l, \buffer, buf.(11));
+~tPut.(l, \loopFrames, 168000);
+~tPut.(l, \lastResult, r78);
+~tPut.(l, \hannBuf, stubBuf.(70));
+~tPut.(l, \headsBuf, stubBuf.(71));
+~tPut.(l, \lensBuf, stubBuf.(72));
+rb = recBuf.(73);
+~tPut.(l, \repeatBuf, rb);
+l.slicesPart.instVarPut(\starts, [960, 84960, 120000]);
+l.slicesPart.instVarPut(\period, 168000);
+l.addDependant({ |who, what, val| if(what == \granularRepeat) { said.add(val) } });
+l.granularEngine = 1;
+l.toggleGranular;
+g = ~tGet.(l, \granularSynth);
+~tEq.("the Clock starts reading where the loop plays, its repeat buffer given, made up for Hann",
+    [\repeat, \repeatBuf, \winPow].collect { |k| ~tLastSet.(l, g, k) }, [0, 73, 0.375]);
+~tEqArray.("...the buffer holds the group heads on their notes (20 ms after 0 and 1.75 s)",
+    rb[\sent].keep(6), [0.02, 0.5, 1.0, 1.77, 2.25, 2.75], 1e-9);
+l.granularRepeat = true;
+~tEq.("Repeat on: the synth told, and said", [~tLastSet.(l, g, \repeat), l.granularRepeat, said.asArray], [1, true, [true]]);
+l.granularEnv = 2;
+~tEqArray.("a Percussive window: what it keeps reaches the Clock", [~tLastSet.(l, g, \winPow)], [0.125], 0.002);
+rb[\sent] = nil;
+l.slicesPart.instVarPut(\starts, [960, 48960]);
+l.slicesPart.sync;
+~tEqArray.("the slices moved: where Repeat reads moves with them (a note 20 ms after 1.0 s now)",
+    rb[\sent].keep(3), [0.02, 0.5, 1.02], 1e-9);
+l.granularEngine = 0;
+rb[\sent] = nil;
+l.slicesPart.sync;
+~tEq.("...on Cloud nothing is sent (the Clock sends it when it starts)", rb[\sent], nil);
+l.granularEnv = 0;
+~tAssert.("...and Cloud's window change sends no winPow", ~tGet.(l, \server)[\msgs].last.includes(\winPow).not);
+l.toggleGranular;
+}.value;
+
 // ---- presets ---------------------------------------------------------------------
 {
 var l = ~tLooper.(), data, clean, warnings = List.new;
+l.granularRepeat = true;
+data = l.granularPresetData("repeat");
+~tEq.("a preset keeps Repeat, and reads it back", [data[\repeat], l.prValidateGranularPreset(data, warnings)[\repeat]],
+    [true, true]);
+data.removeAt(\repeat);
+~tEq.("...one from before it reads where the loop plays, without a warning",
+    [l.prValidateGranularPreset(data, warnings)[\repeat], warnings.size], [false, 0]);
+data[\repeat] = "yes";
+~tEq.("...one that is no flag: off, and said", [l.prValidateGranularPreset(data, warnings)[\repeat], warnings.size], [false, 1]);
+l.applyGranularPreset(l.granularPresetData("x").put(\repeat, false));
+~tEq.("...applied, it sets Repeat", l.granularRepeat, false);
+warnings = List.new;
 l.granularEngine = 1;
 l.granularGroups = true;
 l.granularDivision = 3;

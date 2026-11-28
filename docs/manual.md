@@ -1298,7 +1298,7 @@ The **ENGINE** tiles choose how the grains are made:
 - **Clock** starts each grain on a clock of its own, locked to the loop's
   playhead: so many a beat, or one on every beat group of the reading, on the
   grid or scattered into a cloud. The grains read where the loop plays, plus
-  **Position**.
+  **Position**, or with **Repeat** the note at the head of their beat group.
 
 Switching while the grains play changes over at once. **Level**, **Pitch**,
 **Detune**, **Position**, **Spray**, the **Window** and **Chords** work for
@@ -1309,6 +1309,7 @@ both engines. **Morph**, **Grain size**, **Density**, **Size rand** and
 | --- | --- | --- |
 | **Per beat** | ¼–8 | Grains per beat, on the grid from the downbeat. The beat is the one the count on Perform counts: an eighth in 7/8, a quarter in 4/4. |
 | **On** | Grid, Groups | **Grid** plays Per beat. **Groups** plays one grain on every beat group of the reading, as long as its group times Length: 7/8 as 2+2+3, uneven bars bar by bar (7+7+7+8 as 2+2+3 three times, then 2+2+2+2). With no reading there are no groups, and the grid plays. |
+| **Reads** | Where it plays, Repeat | **Where it plays** (the default): every grain reads where the loop is as it starts, plus Position. Over the loop that is the loop's own note at its own moment, so the grains blend into it; move Position to set them apart. **Repeat**: every grain reads the note at the head of its beat group (on its attack, where one is within 60 ms of the group's head), plus Position. On the grid the group's first note is struck again through the group; in the pulsars the same few milliseconds repeat, so the tone is a real note on the root, in that note's colour, changing with the groups. With no groups, the head of its beat. |
 | **Scatter** | 0–1 (0) | 0 puts every grain on the grid. 1 keeps the same number of grains a second but scatters them at random, a cloud. In between, grid grains drop out as random ones come in. |
 | **Length** | 0.05–4 × (0.5) | A grain's length as a share of its pulse (the beat divided by Per beat, or its group). Under 1 the grains have gaps between them, 1 joins them up, over 1 they overlap. |
 | **Rate** | 0–1 (0) | The pulsars. 0 is the grid as Per beat sets it. Up to 0.5 the grid doubles, still on the loop's beats, until it pulses 16 times a second or more; on to 1 it glides into a tone on the root of the chord the loop plays now (a take of no chords: its key's root), in the octave set. On the way the grid plays, not the groups. |
@@ -1318,10 +1319,20 @@ both engines. **Morph**, **Grain size**, **Density**, **Size rand** and
 
 A grain's length stays Length times its pulse, so in the tone Length is the
 pulse's duty: short grains are brighter, long ones overlap into a fuller tone.
+With Repeat, a pulsaret too short to hold a note's attack reads from a little
+further into the note (up to 30 ms), so the tone is the note's and not the
+quiet before its attack.
+
+**Level** means the same on both engines: the Clock at a Level is about as
+loud as Cloud at its defaults at that Level, whatever the window and Length. A
+short grain, or a window that keeps little of the sound (Percussive, Swell),
+is made up for, by up to 18 dB. Presets saved before 1.19 play louder on the
+Clock than they did; turn their Level down if they are too loud now.
 
 At half-time the Clock's beats last twice as long, and so do its grains.
-**Reset tweaks** puts Per beat back to 1, On back to Grid and Octave back
-to 2, and Rate and Mask to 0; the engine stays, as morph does.
+**Reset tweaks** puts Per beat back to 1, On back to Grid, Reads back to
+Where it plays and Octave back to 2, and Rate and Mask to 0; the engine stays,
+as morph does.
 
 ### Grains presets
 
@@ -1340,7 +1351,8 @@ What differs:
 - **Chords** is in a preset; a preset saved before it existed recalls **As
   played**.
 - The **engine** and the Clock's controls are in a preset too. A preset saved
-  before the Clock existed recalls **Cloud**.
+  before the Clock existed recalls **Cloud**; one saved before Repeat reads
+  where the loop plays.
 
 **Start with this**, at the end of the preset bar's row, keeps morph and every
 control as they are now for the next start, the way a preset holds them: the

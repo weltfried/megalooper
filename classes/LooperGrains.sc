@@ -46,13 +46,18 @@ LooperGrains {
     var <granularPulsar = 0;       // 0 the grid .. 0.5 doubled to 16 Hz .. 1 the chord's root
     var <granularMask = 0;         // burst masking: 0 every pulse .. 0.95 a group's first 5 %
     var <granularOctave = 2;       // the tone's octave (MIDI: 2 is C2, 65 Hz)
+    // Repeat (docs/dev/microsound.md, "Uniform, quiet and boring"): every
+    // grain reads the note at its beat group's head instead of where the loop
+    // plays. The Clock's.
+    var <granularRepeat = false;
     // The ramp: Rate from where it is to 1 (or back to 0) over so many loops,
     // armed by a footswitch; pressed while it runs, it turns round.
     var <pulsarLoops = 4, <pulsarRamping = false, pulsarRoutine, pulsarTarget;
     var granularEnvBufs;
     // The Clock's own buffers: a Hann window (Warp1 has its own built in, the
-    // Clock needs one in a buffer) and the reading's group heads and lengths.
-    var hannBuf, headsBuf, lensBuf;
+    // Clock needs one in a buffer), the reading's group heads and lengths, and
+    // where Repeat reads in each group (its head, on the note).
+    var hannBuf, headsBuf, lensBuf, repeatBuf;
 
     *new { |looper| ^super.newCopyArgs(looper) }
 
@@ -98,6 +103,27 @@ LooperGrains {
         starts.do { |s, i| heads[i] = s; lens[i] = (starts.wrapAt(i + 1) - s).mod(loopDur) };
         if(starts.size == 1) { lens[0] = loopDur };
         ^(beat: beat, offset: offset, heads: heads, lens: lens, count: starts.size)
+    }
+
+    // What a grain in window `index` keeps of the level it reads: the
+    // window's mean square (Hann 0.375, Plateau 0.81, Percussive and Swell
+    // 0.125). The Clock makes its grains up by it (grainClockGraph's winPow).
+    *windowPower { |index|
+        var w = if((index ? 0) <= 0) { nil } { LooperGrains.envShapes[index - 1] };
+        ^if(w.isNil) { 0.375 } { w.discretize(1024).squared.sum / 1024 }
+    }
+
+    // Where Repeat reads in each beat group of `g` (groupGrid): its head,
+    // moved onto the note nearest it within the roll's nearNote (the slices'
+    // attacks, `startNear`: frame -> frame or nil), seconds; groupSlots
+    // values, 0 past the groups. Pure, for the tests.
+    *repeatHeads { |g, startNear, sr = 48000|
+        ^Array.fill(LooperSynthDefs.groupSlots, { |i|
+            if(i < g[\count]) {
+                startNear.value((g[\heads][i] * sr).round.asInteger, LooperRoll.nearNote * sr) !? { |f| f / sr }
+                    ?? { g[\heads][i] }
+            } { 0 }
+        })
     }
 
     // Grain-window shapes offered by the granular layer. Index 0 is Warp1's own
@@ -175,6 +201,7 @@ LooperGrains {
         hannBuf = Buffer.alloc(server, 1024, 1);
         headsBuf = Buffer.alloc(server, LooperSynthDefs.groupSlots, 1);
         lensBuf = Buffer.alloc(server, LooperSynthDefs.groupSlots, 1);
+        repeatBuf = Buffer.alloc(server, LooperSynthDefs.groupSlots, 1);
     }
     fillEnvBufs {
         granularEnvBufs.do { |b, i| b.sendCollection(LooperGrains.envShapes[i].discretize(1024)) };
@@ -188,7 +215,20 @@ LooperGrains {
         var g = this.grid;
         headsBuf !? { |b| b.setn(0, g[\heads]) };
         lensBuf !? { |b| b.setn(0, g[\lens]) };
+        this.prSendRepeat(g);
     }
+
+    // Where Repeat reads, from the slices as they are now.
+    prSendRepeat { |g|
+        repeatBuf !? { |b|
+            b.setn(0, LooperGrains.repeatHeads(g ?? { this.grid }, { |f, within| looper.slicesPart.startNear(f, within) },
+                looper.server.sampleRate ? 48000))
+        };
+    }
+
+    // The loop's slices changed (LooperSlices.sync: found, moved, cleared):
+    // where Repeat reads moves with them.
+    slicesMoved { if(granularEngine == 1) { this.prSendRepeat } }
 
     // The Clock's grid in the loop playing now (groupGrid).
     grid { ^LooperGrains.groupGrid(looper.lastResult, looper.loopDuration) }
@@ -213,7 +253,7 @@ LooperGrains {
         granularSynth !? { |g| g.free };
         granularSynth = nil;
         granularEnvBufs !? { |bufs| bufs.do { |b| b.free } };
-        [hannBuf, headsBuf, lensBuf].do { |b| b !? { b.free } };
+        [hannBuf, headsBuf, lensBuf, repeatBuf].do { |b| b !? { b.free } };
     }
 
     presetSummary { |data|
@@ -234,7 +274,8 @@ LooperGrains {
             followChords: granularFollowChords,
             // By name, as the window is.
             engine:  LooperGrains.engineNames[granularEngine].asString,
-            groups:  granularGroups
+            groups:  granularGroups,
+            repeat:  granularRepeat
         );
         LooperGrains.presetFields.do { |f|
             data[f[0]] = this.perform(f[1]).asFloat;
@@ -319,6 +360,11 @@ LooperGrains {
             { data[\groups].isNil } { false }
             { (data[\groups] == true) or: { data[\groups] == false } } { data[\groups] }
             { warnings.add("groups " ++ data[\groups].asCompileString ++ " is not true or false -> false"); false };
+        // Repeat: a preset from before it plays where the loop plays.
+        clean[\repeat] = case
+            { data[\repeat].isNil } { false }
+            { (data[\repeat] == true) or: { data[\repeat] == false } } { data[\repeat] }
+            { warnings.add("repeat " ++ data[\repeat].asCompileString ++ " is not true or false -> false"); false };
         ^clean
     }
 
@@ -338,6 +384,7 @@ LooperGrains {
         this.granularEnv = clean[\env];
         this.granularFollowChords = clean[\followChords];
         this.granularGroups = clean[\groups];
+        this.granularRepeat = clean[\repeat];
         // Last: a running layer changes engine with everything else set.
         this.granularEngine = clean[\engine];
         if(warnings.notEmpty) {
@@ -437,8 +484,9 @@ LooperGrains {
     }
 
     // The Clock's own args (none for Cloud): its beat (in the loop's time, so
-    // it overrides Cloud's tau), the grid's offset, the group buffers, and
-    // its four controls. After `args` in a list, so its tau and window win.
+    // it overrides Cloud's tau), the grid's offset, the group buffers, its
+    // controls, Repeat with where it reads, and what the window keeps (the
+    // level's make-up). After `args` in a list, so its tau and window win.
     clockArgs {
         var g;
         // (No buffers yet, a toggle racing construction: Cloud plays. The
@@ -452,7 +500,8 @@ LooperGrains {
             \scatter, granularScatter, \length, granularLength,
             \pulsar, granularPulsar, \mask, granularMask, \octave, granularOctave,
             \groupCount, g[\count],
-            \envbuf, this.clockEnvBuf
+            \repeat, granularRepeat.binaryValue, \repeatBuf, repeatBuf !? { |b| b.bufnum } ? 0,
+            \envbuf, this.clockEnvBuf, \winPow, LooperGrains.windowPower(granularEnv)
         ]
     }
 
@@ -589,9 +638,13 @@ LooperGrains {
     }
 
     // Grain window shape — index into LooperGrains.envNames.
+    // The Clock's grains are made up by what the window keeps (winPow).
     granularEnv_ { |val|
+        var args;
         granularEnv = val.asInteger.clip(0, LooperGrains.envNames.size - 1);
-        granularSynth !? { |syn| syn.set(\envbuf, if(granularEngine == 1) { this.clockEnvBuf } { this.envBuf }) };
+        args = if(granularEngine == 1) { [\envbuf, this.clockEnvBuf, \winPow, LooperGrains.windowPower(granularEnv)] }
+            { [\envbuf, this.envBuf] };
+        granularSynth !? { |syn| syn.set(*args) };
         looper.changed(\granularEnv, granularEnv);
     }
 
@@ -624,6 +677,14 @@ LooperGrains {
     granularLength_ { |val|
         granularLength = val.clip(0.05, 8);
         this.prSetGranular(\length, granularLength, \granularLength);
+    }
+
+    // Every grain the note at its beat group's head (true), or where the loop
+    // plays (false, as the Clock always read).
+    granularRepeat_ { |flag|
+        granularRepeat = flag == true;
+        granularSynth !? { |g| g.set(\repeat, granularRepeat.binaryValue) };
+        looper.changed(\granularRepeat, granularRepeat);
     }
 
     // ---- Pulsars (docs/dev/microsound.md, Phase B) ----

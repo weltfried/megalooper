@@ -239,14 +239,18 @@
 // and the chords when they are followed. Pure.
 // The first says the engine: Cloud's way between drone and pulse, or the
 // Clock's (docs/dev/microsound.md): on the groups, or how many a beat.
-~performGrainChipWords = { |morph, pitch, env, follow, engine = 0, groups = false, division = 1, pulsar = 0|
+// Repeat folds into the Clock's chip ("Repeat: groups"), not a chip of its
+// own: the column has no height to spare.
+~performGrainChipWords = { |morph, pitch, env, follow, engine = 0, groups = false, division = 1, pulsar = 0, repeat = false|
     var st = pitch.round(1).asInteger;
     var perBeat = if(division >= 1) { division.round(1).asInteger.asString } { "1/" ++ (1 / division).round(1).asInteger };
+    var clock = if(repeat == true) { "Repeat: " } { "Clock: " };
     [
         case
-            { engine == 1 and: { pulsar > 0 } } { "Pulsars " ++ (pulsar * 100).round.asInteger ++ " %" }
-            { engine == 1 and: { groups == true } } { "Clock: groups" }
-            { engine == 1 } { "Clock: " ++ perBeat ++ " a beat" }
+            { engine == 1 and: { pulsar > 0 } } { "Pulsars " ++ (pulsar * 100).round.asInteger ++ " %"
+                ++ (if(repeat == true) { ", repeat" } { "" }) }
+            { engine == 1 and: { groups == true } } { clock ++ "groups" }
+            { engine == 1 } { clock ++ perBeat ++ " a beat" }
             { morph < 0.5 } { "Toward drone" }
             { "Toward pulse" },
         "Pitch " ++ (if(st > 0) { "+" } { "" }) ++ st ++ " st",
@@ -822,7 +826,7 @@
         [~granularSlider, ~performGrainAmp].do { |b| b !? { b.dim_(if(l.granularOn) { 1 } { 0.3 }) } };
         ~performSetChips.(\grainShape, ~performGrainChips,
             ~performGrainChipWords.(l.granularMorph, l.granularPitch, l.granularEnv, l.granularFollowChords,
-                l.granularEngine, l.granularGroups, l.granularDivision, l.granularPulsar),
+                l.granularEngine, l.granularGroups, l.granularDivision, l.granularPulsar, l.granularRepeat),
             l.granularOn == true);
     };
 };
@@ -1095,7 +1099,7 @@
             ~wireBar.(~granularSlider, ~granularLabel, val, val.round(0.01).asString); grains.() },
         granularAmp: { |looper, what, val| ~performPaintGrainAmp !? { |f| f.(val) } },
         granularPitch: grains, granularEnv: grains, granular: grains,
-        granularEngine: grains, granularGroups: grains, granularDivision: grains,
+        granularEngine: grains, granularGroups: grains, granularRepeat: grains, granularDivision: grains,
         // 30 times a second while the pulsar ramp runs: at most every 50 ms.
         granularPulsar: { ~guiSoon.(\performGrains, grains) },
         bbcut: cutter, bbcutMode: cutter, bbcutState: cutter,

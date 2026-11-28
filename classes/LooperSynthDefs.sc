@@ -465,13 +465,34 @@ LooperSynthDefs {
     //             clicks as its pulses are dropped, its formant rising as the
     //             pulsaret shortens.
     //
+    // Repeat and the level (docs/dev/microsound.md, "Uniform, quiet and
+    // boring"; the duo chose both by ear, 2026-11-28):
+    //   repeat    1: every grain reads the note at the head of its beat group
+    //             (`repeatBuf`: each group's head in seconds, moved by the
+    //             Looper onto the note within 60 ms of it, as the roll's
+    //             start is), or with no groups the head of its beat: on the
+    //             grid the group's note is struck again through the group;
+    //             in the pulsars one pulsaret repeats, so the tone is a tone
+    //             (read where the loop plays, it is the loop chopped at the
+    //             root's rate, a buzz: 0.0 periodic at the root's period on
+    //             the 19 Nov take, 0.98 repeated). A grain too short to hold
+    //             the attack reads further into the note (repeatInto), or it
+    //             would be the quiet before it. Plus Position, as ever.
+    //   winPow    the window's mean square (LooperGrains.windowPower): what
+    //             a grain keeps of the level it reads. The grains are made up
+    //             by 1 / sqrt(duty x winPow), at most clockMakeUpMax, times
+    //             clockLevelRef: the Clock at a Level as loud as Cloud at it,
+    //             whatever the window and Length (Percussive ticks at Length
+    //             0.5 sat 14 dB under Cloud at the same Level). From Length
+    //             before the dust, so the dissolve still thins them out.
+    //
     // Pitch, detune, position, spray and the chords as the Warp1 graph has them.
     *grainClockGraph {
         ^{ |bufnum, startFrame=0, loopFrames=44100, tau=0.5, amp=0.3, out=0,
              pitch=0, detune=0, position=0, sprayMs=0, envbuf=0,
              phaseBus=0, locked=0, rate=1, follow=0, chordPeriod=0,
              division=1, groups=0, scatter=0, length=0.5, gridOffset=0, headsBuf=0, lensBuf=0,
-             pulsar=0, mask=0, octave=2, groupCount=0, dust=0|
+             pulsar=0, mask=0, octave=2, groupCount=0, dust=0, repeat=0, repeatBuf=0, winPow=0.375|
             var nv = LooperSynthDefs.grainClockVoices;
             var bufSr = BufSampleRate.kr(bufnum);
             var loopDur = (loopFrames / bufSr).max(1e-3);
@@ -497,13 +518,29 @@ LooperSynthDefs {
             var nDoubles = (16 * baseReal).log2.ceil.max(1);
             var steps = ((pul / lockShare).min(1) * nDoubles).floor;
             var pulse = K2A.ar(base / (2 ** steps));
-            var gridTrig = Changed.ar((((tSecs - gridOffset).wrap(0, loopDur)) / pulse).floor);
+            // A pulse where the playhead crosses a line of the grid in force:
+            // this sample's and the last one's place on the same grid. (It was
+            // Changed on this sample's place, which jumps as the pulse does:
+            // K2A slides the pulse over a block when Rate doubles or Per beat
+            // changes, and every step of the slide was a pulse, up to a dozen
+            // grains in 1.3 ms, summed: a ramp's loudest moment, 3 dB over its
+            // neighbours, 7 with Repeat and the level. 2026-11-28.)
+            var gx = (tSecs - gridOffset).wrap(0, loopDur);
+            var gridTrig = ((gx / pulse).floor - (Delay1.ar(gx) / pulse).floor).abs > 0;
             var fTop = (2 ** nDoubles) / baseReal;
             var fRoot = ((12 * (octave.round(1) + 1)) + rootAt.(nowSecs)).midicps;
             var glide = ((pul - lockShare) / (1 - lockShare)).clip(0, 1);
             var fFree = Lag.kr(fTop * ((fRoot / fTop) ** glide), 0.05);
             var isFree = K2A.ar(pul > lockShare);
-            var freeTrig = Impulse.ar(fFree);
+            // The glide's clock: a phase the grid's pulses set back to 0 while
+            // the grid plays, so on the way up the glide's first pulse falls a
+            // period after the grid's last (on its half: one more doubling),
+            // when that grain has ended. An Impulse ran on its own phase, from
+            // the synth's start: its first pulse landed anywhere after the
+            // grid's last (96.5 ms where 50 was due, a downbeat 0.123 s in),
+            // a hiccup in the doublings at Rate's middle. (2026-11-28)
+            var freePhase = Phasor.ar(gridTrig * (1 - isFree), K2A.ar(fFree) / SampleRate.ir, 0, 1);
+            var freeTrig = (freePhase - Delay1.ar(freePhase)) < 0;
             // The groups: a trigger as the playhead passes a head (and as it
             // wraps onto one at the loop's start); the grain is as long as the
             // group it starts. Before the first head (a downbeat after the
@@ -546,11 +583,23 @@ LooperSynthDefs {
             var shift = (((rootAt.(nowSecs) - rootAt.(readK)) + 6).mod(12) - 6)
                 * (follow > 0) * locked * away * (chordPeriod > 0);
             var semis = K2A.ar(Lag.kr(pitch, 0.05) + shift) + (WhiteNoise.ar * K2A.ar(Lag.kr(detune.max(0), 0.1)));
+            // Repeat: the head of the grain's group (its note), or of its beat.
+            // (The grain on a head reads that head's: nrt-grain-clock, at
+            // downbeats at no round time. A group's count a sample late
+            // would leave the grain past its group's end, and the mask would
+            // drop it: never the group before's note.)
+            var beatHead = ((tSecs - gridOffset).wrap(0, loopDur) - (inBeat * K2A.ar(tau.max(1e-3)))) + gridOffset;
+            var headAt = Select.ar(K2A.ar(groupCount > 0), [beatHead, Index.ar(repeatBuf, gi)]);
+            var into = ((LooperSynthDefs.repeatIntoFrom - lenSecs0) / (LooperSynthDefs.repeatIntoFrom - LooperSynthDefs.repeatIntoTo)).clip(0, 1) * LooperSynthDefs.repeatInto;
+            var readAt = Select.ar(K2A.ar(repeat > 0), [readNow, (headAt + into) + K2A.ar(pos * loopDur)]);
+            // The level: what the window and the duty keep, made up.
+            var duty = (lenSecs0 / periodReal).clip(0.02, 8);
+            var makeUp = (duty * K2A.ar(winPow.max(0.01))).reciprocal.sqrt.min(LooperSynthDefs.clockMakeUpMax) * LooperSynthDefs.clockLevelRef;
             var sig = Mix.fill(nv, { |i|
                 var vt = t * BinaryOpUGen('==', step, i);
                 var dur = Latch.ar(lenSecs, vt).max(0.002);
                 var ratio = Latch.ar(semis, vt).midiratio;
-                var start = Latch.ar(readNow + (WhiteNoise.ar * K2A.ar(sprayAmt)), vt);
+                var start = Latch.ar(readAt + (WhiteNoise.ar * K2A.ar(sprayAmt)), vt);
                 var x = Sweep.ar(vt, dur.reciprocal);
                 var frame = ((start * bufSr) + Sweep.ar(vt, ratio * bufSr)).wrap(0, loopFrames) + startFrame;
                 // Silent until its first grain: a voice's Sweep runs from the
@@ -558,9 +607,25 @@ LooperSynthDefs {
                 var env = BufRd.ar(1, envbuf, x.clip(0, 1) * 1023, 0, 2) * (x < 1) * (PulseCount.ar(vt) > 0);
                 BufRd.ar(2, bufnum, frame, 0, 4) * env
             });
-            Out.ar(out, sig * Lag.kr(amp.max(0), 0.05));
+            Out.ar(out, sig * makeUp * Lag.kr(amp.max(0), 0.05));
         }
     }
+
+    // The Clock's level (grainClockGraph's `winPow`): the made-up grains at a
+    // Level as loud as Cloud's defaults at it. Measured on the 19 Nov 7/8
+    // take: Cloud's six overlapping Hann grains against the made-up Clock
+    // (+2.4 dB; in theory sqrt(6 x 0.375) = 1.5, +3.5 dB, for grains that
+    // do not correlate). At most x 8 (+18 dB): a Percussive grain of a
+    // twentieth of its pulse would ask for x 12.6.
+    *clockLevelRef { ^1.32 }
+    *clockMakeUpMax { ^8 }
+    // Repeat: a grain of repeatIntoFrom s or more reads from the note's
+    // attack; one of repeatIntoTo or less from repeatInto into it (a
+    // pulsaret: the tone of the note, not the quiet before its attack, which
+    // the slices start on); between, in proportion.
+    *repeatInto { ^0.03 }
+    *repeatIntoFrom { ^0.05 }
+    *repeatIntoTo { ^0.015 }
 
     // The loop's notes (roadmap item 24, docs/dev/sampler.md): the loop cut
     // into slices at its own attacks (LoopSlices), each note shortened

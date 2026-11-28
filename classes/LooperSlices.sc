@@ -143,6 +143,8 @@ LooperSlices {
         };
         eng !? { |m| msgs.add(m) };
         if(msgs.notEmpty) { looper.server.sendBundle(nil, *msgs.asArray) };
+        // The Clock's Repeat reads the notes at the group heads.
+        looper.grainsPart !? { |g| g.slicesMoved };
         looper.changed(\slices, this.count);
     }
 

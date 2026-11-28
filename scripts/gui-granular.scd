@@ -141,6 +141,7 @@
         ~granularEngineHint !? { |t| if(t.isClosed.not) { t.string_(LooperGrains.engineHints[l.granularEngine] ? "") } };
         ~granularDivisionSeg !? { |s| ~guiSegSet.(s, LooperGrains.divisions.minIndex { |d| (d - l.granularDivision).abs }) };
         ~granularGroupsSeg !? { |s| ~guiSegSet.(s, l.granularGroups.binaryValue) };
+        ~granularRepeatSeg !? { |s| ~guiSegSet.(s, l.granularRepeat.binaryValue) };
         ~granularOctaveSeg !? { |s| ~guiSegSet.(s, l.granularOctave - 1) };
         ~granularRampTile !? { |t| if(t.isClosed.not) {
             t.states_([[if(l.pulsarRamping) { "Ramp " ++ (if(l.granularPulsar < 0.5) { "↑" } { "↓" }) ++ " · turn round" } {
@@ -330,6 +331,14 @@
         "The Clock. Grid: Per beat grains a beat. Groups: one grain on every beat group of the reading,\n"
             "as long as its group times Length: 7/8 plays 2+2+3, uneven bars bar by bar. With no reading\n"
             "there are no groups, and the grid plays.");
+    ~granularRepeatSeg = ~guiSeg.(["Where it plays", "Repeat"],
+        (gap: 6, height: 34, fill: \grain, ink: \onacc, base: \bg, font: ~guiSans.(15, true),
+            action: { |i| ~controlDo.('looper.granularRepeat', \set, i, \gui) }));
+    ~mapTag.(~granularRepeatSeg[\view], 'looper.granularRepeat',
+        "The Clock. Where it plays: every grain reads where the loop plays, plus Position.\n"
+            "Repeat: every grain reads the note at the head of its beat group, so on the grid the\n"
+            "group's first note is struck again through the group, and in the pulsars it repeats as\n"
+            "a tone on the root, in that note's colour, changing with the groups.");
 
     pane.layout_(VLayout(
         ~guiBand.(\grain),
@@ -362,6 +371,8 @@
                 ~granularDivisionSeg[\view],
                 ~guiCaption.("ON", 11),
                 ~granularGroupsSeg[\view],
+                ~guiCaption.("READS", 11),
+                ~granularRepeatSeg[\view],
                 ~guiCaption.("PULSARS · OCTAVE", 11),
                 ~granularOctaveSeg[\view],
                 HLayout(~granularRampTile, ~guiCaption.("LOOPS", 11), ~granularRampLoops).margins_(0).spacing_(8),
@@ -428,6 +439,7 @@
         granularEngine: { ~granularPaintClock !? { |f| f.() } },
         granularDivision: { ~granularPaintClock !? { |f| f.() } },
         granularGroups: { ~granularPaintClock !? { |f| f.() } },
+        granularRepeat: { ~granularPaintClock !? { |f| f.() } },
         granularOctave: { ~granularPaintClock !? { |f| f.() } },
         pulsarRamping: { ~granularPaintClock !? { |f| f.() } },
         pulsarLoops: { ~granularPaintClock !? { |f| f.() } },
