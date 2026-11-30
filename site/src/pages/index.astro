@@ -2,9 +2,12 @@
 // The homepage. Copy is final as written in the design (Site Home), except
 // the feature list and the Why section, which are the author's own.
 import Base from '../layouts/Base.astro';
-import Wordmark from '../components/Wordmark.astro';
-import ThemeToggle from '../components/ThemeToggle.astro';
+import HomeHeader from '../components/HomeHeader.astro';
+import HomeFooter from '../components/HomeFooter.astro';
+import VideoCard from '../components/VideoCard.astro';
+import VideoPlayer from '../components/VideoPlayer.astro';
 import { chapterHref, GITHUB } from '../lib/manual';
+import { latest } from '../lib/videos';
 import '../styles/home.css';
 
 const base = import.meta.env.BASE_URL;
@@ -27,11 +30,6 @@ const DRUMS: [string, number[]][] = [
   ['HAT', [1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0]],
 ];
 const step0 = Math.floor(t0 * 14);
-
-// Thirty seconds of a recorded set in the Perform view (public/media/, cut
-// from a render-set video): dark in both themes, like a screen. It plays
-// muted while on screen, and not at all with reduced motion (the script).
-const setAlt = "A set in megalooper's Perform view: a phrase is recorded, read as 7/8 at 147 BPM, and the drums and the Cutter come in";
 
 const SYNTH_STEPS = [40, 0, 60, 55, 0, 80, 0, 60, 40, 0, 100, 0, 70, 60, 0, 45];
 
@@ -56,21 +54,7 @@ const FEATURES: [string, string, string?][] = [
 ];
 ---
 <Base title="megalooper — a live looper that works out the meter from what you played" firstVisit="dark" class="home">
-  <header class="hhead">
-    <div class="hhead__in">
-      <Wordmark href="#top" />
-      <nav aria-label="Sections">
-        <a href="#features">Features</a>
-        <a href="#why">Why</a>
-        <a href="#plugins">Plugins</a>
-        <a href="#ai">AI apps</a>
-        <a href={manual('welcome')}>Manual</a>
-        <a href={GITHUB}>GitHub</a>
-      </nav>
-      <ThemeToggle class="hhead__theme" />
-      <a class="hhead__install btn--solid" href="#install">Install</a>
-    </div>
-  </header>
+  <HomeHeader />
 
   <main id="top">
     <section class="band">
@@ -124,6 +108,20 @@ const FEATURES: [string, string, string?][] = [
       </div>
     </section>
 
+    {/* The newest videos (src/videos.json), played in place. */}
+    <section id="videos" class="band">
+      <div class="wrap pad stack stack--36">
+        <h2 class="h2">Videos</h2>
+        <div class="vgrid">
+          {latest.map((v) => <VideoCard video={v} />)}
+        </div>
+        <div class="vfoot">
+          <VideoPlayer />
+          <a href={`${base}videos/`}>ALL VIDEOS →</a>
+        </div>
+      </div>
+    </section>
+
     <section id="features" class="band">
       <div class="wrap pad stack stack--36">
         <h2 class="h2">Features</h2>
@@ -147,15 +145,6 @@ const FEATURES: [string, string, string?][] = [
           <p class="body">So I decided to start working on my own solution. Since I had worked with <a href="https://supercollider.github.io/">SuperCollider</a> in the past and am a programmer, it was a natural choice to build it within the SuperCollider ecosystem.</p>
           <p class="body">I am really excited about how it works today. I already have lots of fun playing with it and being able to do things the way I have always dreamt of. I am happy to share it and hope you also have fun with it and, of course, <a href={GITHUB}>help me make it better</a>.</p>
         </div>
-      </div>
-    </section>
-
-    <section class="band">
-      <div class="wrap shot">
-        <div class="slot slot--filled">
-          <video data-set src={`${base}media/set-7-8.mp4`} poster={`${base}media/set-7-8-poster.jpg`} muted loop playsinline controls preload="metadata" aria-label={setAlt}></video>
-        </div>
-        <div class="shot__cap"><span>From a set: a phrase played in free time is read as 7/8 at 147 BPM, then the drums and the Cutter come in. Turn the sound on in the player.</span><a href="https://youtu.be/Xs3RLlQ9bSQ">THE WHOLE SET ON YOUTUBE, 3:55 →</a></div>
       </div>
     </section>
 
@@ -306,19 +295,7 @@ const FEATURES: [string, string, string?][] = [
     </section>
   </main>
 
-  <footer>
-    <div class="hfoot">
-      <div class="hfoot__about">
-        <Wordmark href="#top" />
-        <p>Ableton and Live are trademarks of Ableton AG. megalooper is not affiliated with, or endorsed by, Ableton.</p>
-      </div>
-      <nav aria-label="Footer">
-        <a href={manual('welcome')}>Manual</a>
-        <a href={GITHUB}>GitHub</a>
-        <a href={`${GITHUB}/blob/main/LICENSE`}>Licence</a>
-      </nav>
-    </div>
-  </footer>
+  <HomeFooter />
 </Base>
 
 <script>
@@ -331,15 +308,6 @@ const FEATURES: [string, string, string?][] = [
   const band = document.querySelector('[data-band]');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // The set clip plays, muted, only while it is on screen; with reduced
-  // motion it waits on its poster for the player's play button.
-  const clip = document.querySelector<HTMLVideoElement>('[data-set]');
-  if (clip && !reduce.matches && 'IntersectionObserver' in window) {
-    new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) clip.play().catch(() => {});
-      else if (clip.muted) clip.pause();
-    }, { threshold: .25 }).observe(clip);
-  }
   if (band && !reduce.matches) {
     const cells = [...band.querySelectorAll<HTMLElement>('.cell')];
     const head = band.querySelector<HTMLElement>('[data-playhead]')!;

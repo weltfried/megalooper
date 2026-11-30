@@ -1,0 +1,27 @@
+---
+// Every video in src/videos.json that is on YouTube, newest first. Each has
+// an address of its own, /videos/#slug.
+import Base from '../../layouts/Base.astro';
+import HomeHeader from '../../components/HomeHeader.astro';
+import HomeFooter from '../../components/HomeFooter.astro';
+import VideoCard from '../../components/VideoCard.astro';
+import VideoPlayer from '../../components/VideoPlayer.astro';
+import { videos } from '../../lib/videos';
+import '../../styles/home.css';
+
+const base = import.meta.env.BASE_URL;
+---
+<Base title="Videos · megalooper" description="Sets played with megalooper, shown in its own window." firstVisit="dark" class="home">
+  <HomeHeader home={base} />
+  <main class="wrap pad stack stack--36">
+    <div class="stack" style="gap:18px">
+      <h1 class="h2">Videos</h1>
+      <p class="body" style="max-width:640px">Recorded sets, replayed in megalooper's own window, with captions for what happens as it happens.</p>
+    </div>
+    <div class="vgrid vgrid--full">
+      {videos.map((v) => <VideoCard video={v} full />)}
+    </div>
+    <VideoPlayer />
+  </main>
+  <HomeFooter home={base} />
+</Base>

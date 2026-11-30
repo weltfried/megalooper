@@ -1,0 +1,39 @@
+---
+// Plays videos in place; once on each page that has any. Nothing is loaded
+// from YouTube until a [data-play] link (its value is the video's ID) is
+// clicked. The player then takes the place of what is in the nearest
+// [data-video]'s [data-screen]. Only one plays at a time.
+---
+<p class="vnote">Nothing is loaded from YouTube until you play a video. It then connects to YouTube, through youtube-nocookie.com, and <a href="https://policies.google.com/privacy">Google's privacy policy</a> applies.</p>
+
+<script>
+  let stop: (() => void) | null = null;
+
+  document.querySelectorAll<HTMLAnchorElement>('[data-play]').forEach((link) => link.addEventListener('click', (e) => {
+    // A new tab or window, if that is what the click asks for.
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const video = link.closest<HTMLElement>('[data-video]');
+    const screen = video?.querySelector<HTMLElement>('[data-screen]');
+    if (!video || !screen) return;
+    e.preventDefault();
+    stop?.();
+
+    const frame = document.createElement('iframe');
+    frame.src = `https://www.youtube-nocookie.com/embed/${link.dataset.play}?autoplay=1&playsinline=1&rel=0`;
+    frame.title = link.dataset.title ?? 'Video';
+    frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+    frame.allowFullscreen = true;
+    // YouTube's player refuses to play without the page's origin.
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+
+    const before = [...screen.childNodes];
+    screen.replaceChildren(frame);
+    video.classList.add('is-playing');
+    frame.focus();
+    stop = () => {
+      screen.replaceChildren(...before);
+      video.classList.remove('is-playing');
+      stop = null;
+    };
+  }));
+</script>

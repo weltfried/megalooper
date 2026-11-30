@@ -44,6 +44,19 @@ What the docs already write turns into the design's components:
 Drawn figures that GitHub couldn't show live in `src/figures/` and are placed
 by `figures` in chapters.json.
 
+## Videos
+
+`src/videos.json` lists the videos; the homepage and `/videos/` are built from
+it. The full videos are on YouTube, never in the repo. To add one:
+
+1. Put its preview image in `public/media/`, 1440 × 900, about 250 kB.
+2. Add an entry: `youtube` is the 11 characters at the end of its youtu.be
+   link. Until that is filled in, the video isn't listed.
+
+The homepage shows the three newest; videos of one day keep the list's order.
+`/videos/#slug` links to one video. Nothing is loaded from YouTube until a
+visitor plays a video. A mistake in the list stops the build.
+
 ## Fonts and screenshots
 
 - **Fonts.** IBM Plex Sans and IBM Plex Mono, in `src/fonts/` with their

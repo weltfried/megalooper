@@ -1,0 +1,26 @@
+---
+// The header of the homepage and the videos page. `home` is the homepage's
+// address, empty on the homepage itself.
+import Wordmark from './Wordmark.astro';
+import ThemeToggle from './ThemeToggle.astro';
+import { chapterHref, GITHUB } from '../lib/manual';
+interface Props { home?: string }
+const { home = '' } = Astro.props;
+const base = import.meta.env.BASE_URL;
+---
+<header class="hhead">
+  <div class="hhead__in">
+    <Wordmark href={home || '#top'} />
+    <nav aria-label="Sections">
+      <a href={home ? `${base}videos/` : '#videos'} aria-current={home ? 'page' : undefined}>Videos</a>
+      <a href={`${home}#features`}>Features</a>
+      <a href={`${home}#why`}>Why</a>
+      <a href={`${home}#plugins`}>Plugins</a>
+      <a href={`${home}#ai`}>AI apps</a>
+      <a href={chapterHref(base, 'welcome')}>Manual</a>
+      <a href={GITHUB}>GitHub</a>
+    </nav>
+    <ThemeToggle class="hhead__theme" />
+    <a class="hhead__install btn--solid" href={`${home}#install`}>Install</a>
+  </div>
+</header>
