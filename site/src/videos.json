@@ -1,19 +1,8 @@
 [
   {
-    "slug": "pulsars-5-4",
-    "title": "Pulsars in 5/4",
-    "text": "A 5/4 set at 101 BPM with rolls, the Cutter, a loop in reverse, and pulsars that slow down into grains on the beat.",
-    "youtube": "SpblrhBj6Jg",
-    "length": "5:49",
-    "date": "2026-11-28",
-    "tags": ["5/4", "Grains", "Pulsars", "Roll", "Cutter"],
-    "poster": "pulsars-5-4-poster.jpg",
-    "note": "Played on a development version after 1.18, whose Grains also have Repeat."
-  },
-  {
     "slug": "half-time-4-4",
     "title": "Half-time and pulsars in 4/4",
-    "text": "A loop at 150 BPM is doubled and dropped to half-time. The pulsars speed up, the drums and the Cutter come in, and the loops dissolve.",
+    "text": "Testing the new pulsar synthesis feature in grains",
     "youtube": "b1PX8OzhIFo",
     "length": "5:06",
     "date": "2026-11-28",
@@ -24,7 +13,7 @@
   {
     "slug": "set-7-8",
     "title": "From free time to 7/8",
-    "text": "A phrase played in free time is read as 7/8 at 147 BPM, then the drums and the Cutter come in.",
+    "text": "Improv session.",
     "youtube": "Xs3RLlQ9bSQ",
     "length": "3:55",
     "date": "2026-11-19",
