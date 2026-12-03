@@ -153,7 +153,7 @@ var buildScore, render, readAll, readWav, chanOf, wavDiff, tapDiff, freeRig, rmT
 var blockOf, startSample, fileCache = Dictionary.new, fileOf, cubic, biquad, templateOf, voicesOf, detect, voiceEnd;
 var pyLines, runPython, noteOffs, readLog, numAfter, recStart, recStop, renderSet, captureSet, freesOf, startOfSet;
 var playSet, checkRun, checkFiles, prepare, checkWavs, checkClock, measure, checkLog, checkMidi, checkHint, checkDouble, checkFirstSet;
-var runSet, summarize, main;
+var runSet, lostTail, summarize, main;
 
 LooperSessionRecorder.bufFrames = ring;
 
@@ -1909,14 +1909,41 @@ checkFirstSet = { |ctx|
     ctx[\firstFrames] = want;
 };
 
+// A WAV whose last partial buffer the render lost: DiskOut hands it to the
+// disk thread when its synth is freed, and the score's close can come first
+// however long the burns at the closes (buildScore) hold the render up. Such
+// a WAV ends on a whole half of the ring, which one recorded in full does
+// only by a one-in-half-a-million chance. Answers the short WAVs' frames.
+lostTail = { |rig|
+    var half = ring div: 2, rec = rig[\l].sessionRec, lens;
+    lens = ((rec.paths ? ()).values.select { |p| p.asString.endsWith(".wav") }).collect { |p|
+        var sf = SoundFile.openRead(p), n = sf !? { |f| var k = f.numFrames; f.close; k };
+        n ? 0
+    };
+    if(rig[\rendered].notNil and: { rig[\rendered][\error].isNil }) { lens.select { |n| (n > 0) and: { (n % half) == 0 } } } { [] }
+};
+
 runSet = { |cfg|
-    var ctx, c0 = Main.elapsedTime, c1, rig;
-    cfg[\setDir] = tmpDir +/+ ("sessions-" ++ cfg[\label]);
-    cfg[\loopPath] = tmpDir +/+ (cfg[\label] ++ "-loop.wav");
-    cfg[\inPath] = tmpDir +/+ (cfg[\label] ++ "-in.wav");
-    File.mkdir(cfg[\setDir]);
-    ctx = playSet.(cfg);
-    rig = ctx[\rig];
+    var ctx, c0 = Main.elapsedTime, c1, rig, lost, tries = 0, label = cfg[\label];
+    cfg[\loopPath] = tmpDir +/+ (label ++ "-loop.wav");
+    cfg[\inPath] = tmpDir +/+ (label ++ "-in.wav");
+    // The set again, in a folder of its own, while the render loses a WAV's
+    // tail (lostTail): that is the render racing its disk thread, not the
+    // recorder. Twice at most, so a recorder that really loses it still fails.
+    while {
+        cfg[\setDir] = tmpDir +/+ ("sessions-" ++ label ++ (if(tries > 0) { "-" ++ (tries + 1) } { "" }));
+        File.mkdir(cfg[\setDir]);
+        ctx = playSet.(cfg);
+        rig = ctx[\rig];
+        lost = lostTail.(rig);
+        (lost.size > 0) and: { tries < 2 }
+    } {
+        tries = tries + 1;
+        note.(label ++ ": the render lost the last partial buffer of " ++ lost.size ++ " WAV(s) (" ++ lost.asString
+            ++ " frames, whole halves of the " ++ ring ++ "-frame ring): its disk thread lost the race with the close; the set again ("
+            ++ (tries + 1) ++ ")");
+        freeRig.(rig);
+    };
     c1 = Main.elapsedTime;
     tryPart.(cfg[\label] ++ ": the run", { checkRun.(ctx) });
     if(rig[\rendered].notNil and: { rig[\rendered][\error].isNil } and: { ctx[\rec].settled == true }) {

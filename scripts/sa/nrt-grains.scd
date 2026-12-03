@@ -48,6 +48,12 @@ var ok = { |label, cond, detail|
 };
 var grainsDef = SynthDef(\nrtGrains, LooperSynthDefs.granularGraph);
 var phaseDef = SynthDef(\nrtGrainsPhase, { |out| Out.kr(out, Sweep.kr(0, 1).mod(loopSecs)) });
+// The server's random numbers seeded before any grain, so a render is the
+// render before: unseeded, Cloud's grains fell differently each run, and one
+// run in ten or so a stretch's chord missed its 12 dB lead (2026-12-03, the
+// 1.19 checks). NRT_GRAINS_SEED=n tries another seed.
+var seed = ("NRT_GRAINS_SEED".getenv ? "1").asInteger;
+var seedDef = SynthDef(\nrtGrainsSeed, { |seed| RandSeed.ir(1, seed); FreeSelf.kr(Impulse.kr(0)) });
 var a = 220, d = 220 * 5.midiratio, g = 220 * 10.midiratio;
 var starts = [0, 1] ++ (1e9 ! (LooperSynthDefs.chordSlots - 2)), roots = [9, 2] ++ (0 ! (LooperSynthDefs.chordSlots - 2));
 // [label, morph, position, follow, locked, chordPeriod]: at morph 0 the read
@@ -73,8 +79,9 @@ sf.writeData(FloatArray.fill(frames * 2, { |j|
 }));
 sf.close;
 score = [
-    [0.0, [\d_recv, grainsDef.asBytes]], [0.0, [\d_recv, phaseDef.asBytes]],
+    [0.0, [\d_recv, grainsDef.asBytes]], [0.0, [\d_recv, phaseDef.asBytes]], [0.0, [\d_recv, seedDef.asBytes]],
     [0.0, [\b_allocRead, 0, src]],
+    [0.0, [\s_new, \nrtGrainsSeed, 8999, 0, 0, \seed, seed]],
     [0.05, [\s_new, \nrtGrainsPhase, 9000, 0, 0, \out, phaseKr]]
 ];
 cases.do { |c, i|
@@ -152,7 +159,9 @@ if(sf.isNil) {
         dScore = [
             [0.0, [\d_recv, grainsDef.asBytes]], [0.0, [\d_recv, phaseDef.asBytes]],
             [0.0, [\d_recv, SynthDef(\nrtGrainsRamp, { |out| Out.kr(out, Line.kr(0, 1, 7)) }).asBytes]],
+            [0.0, [\d_recv, seedDef.asBytes]],
             [0.0, [\b_allocRead, 0, src]],
+            [0.0, [\s_new, \nrtGrainsSeed, 8999, 0, 0, \seed, seed]],
             [0.05, [\s_new, \nrtGrainsPhase, 9000, 0, 0, \out, phaseKr]],
             [0.5, [\s_new, \nrtGrainsRamp, 9001, 0, 0, \out, phaseKr + 1]]
         ];

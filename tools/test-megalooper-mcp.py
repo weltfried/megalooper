@@ -469,6 +469,14 @@ def peer():
     return None, PEER["why"]
 
 
+def peer_log():
+    """The end of the peer sclang's log. It writes to a pipe's buffer, so
+    until it exits this may hold less than it said."""
+    PEER["log"].flush()
+    with open(os.path.join(PEER["tmp"], "sclang.log")) as f:
+        return f.read()[-3000:]
+
+
 def tearDownModule():
     if "proc" in PEER:
         open(PEER["stop"], "w").close()
@@ -476,6 +484,12 @@ def tearDownModule():
             PEER["proc"].wait(30)
         except subprocess.TimeoutExpired:
             print("the peer sclang (pid %d) did not exit; it was left running" % PEER["proc"].pid, file=sys.stderr)
+        # A round trip the peer never answered: its whole say, now that it
+        # has exited and its buffer is out, since the folder goes next
+        # (2026-12-03: on a CI runner every round trip timed out, the peer
+        # up and silent, and nothing said why).
+        if PEER.get("silent"):
+            print("\nthe peer sclang left a round trip unanswered; its log ends:\n" + peer_log(), file=sys.stderr)
         PEER["log"].close()
         shutil.rmtree(PEER["tmp"], ignore_errors=True)
 
@@ -494,7 +508,18 @@ class RoundTrip:
         handshake, why = peer()
         if why:
             self.fail(why)
+        if PEER["proc"].poll() is not None:
+            self.fail("the peer sclang exited (code %s) before this round trip; its log ends:\n%s"
+                      % (PEER["proc"].returncode, peer_log()))
         self.remote = handshake
+
+    def tool(self, name, arguments=None):
+        text, err = super().tool(name, arguments)
+        if err and "did not answer" in text:
+            PEER["silent"] = True
+            text += "\n(the peer sclang %s; its log so far ends:\n%s)" % (
+                "is running" if PEER["proc"].poll() is None else "exited, code %s" % PEER["proc"].returncode, peer_log())
+        return text, err
 
     def test_the_handshake_is_the_peers_not_yours(self):
         self.assertNotEqual(os.path.realpath(self.remote),

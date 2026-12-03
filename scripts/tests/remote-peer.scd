@@ -5,7 +5,8 @@
 // (load_drum_preset, load_synth_preset). Writes the handshake's path into the file named
 // in argv[1] (stdout is block-buffered when piped, so a printed line would
 // come too late), then answers until the file named in argv[0] appears, or
-// 60 s pass.
+// ten minutes pass (only a net: a slow CI runner may take more than a
+// minute over the round trips, and a peer gone mid-run fails them all).
 
 (thisProcess.nowExecutingPath.dirname +/+ "_harness.scd").load;
 {
@@ -31,7 +32,7 @@ remote = MegaRemote({ (looper: looper, sa: sa, profile: \sa, drumsPresetDir: dru
 ready !? { |p| File.use(p, "w", { |f| f.write(MegaRemote.handshakePath) }) };
 Routine {
     var waited = 0;
-    while { (stop.notNil and: { File.exists(stop) }).not and: { waited < 60 } } { 0.05.wait; waited = waited + 0.05 };
+    while { (stop.notNil and: { File.exists(stop) }).not and: { waited < 600 } } { 0.05.wait; waited = waited + 0.05 };
     remote.stop;
     sa.free;
     ~tRemoveTree.(~tTrapRoot);
