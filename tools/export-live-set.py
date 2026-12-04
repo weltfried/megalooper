@@ -2323,11 +2323,15 @@ def folder_kit(folder, key, files):
         for (rel, path), note in zip(items, slots):
             taken[note] = (category, rel, path)
         unmapped += [rel for rel, _ in items[len(slots):]]
+    # Percussion, then the files whose names say no drum ("Drone 01", "Knock
+    # 3"), in file order, take the pads still free: a folder of sounds that
+    # are not a drum kit still makes a kit.
     free = [n for n in range(36, 52) if n not in taken]
-    perc = by.get("perc", [])
-    for (rel, path), note in zip(perc, free):
-        taken[note] = ("perc", rel, path)
-    unmapped += [rel for rel, _ in perc[len(free):]] + [rel for rel, _ in by.get(None, [])]
+    rest = [("perc", item) for item in by.get("perc", [])] + \
+        [("other", item) for item in by.get(None, [])]
+    for (category, (rel, path)), note in zip(rest, free):
+        taken[note] = (category, rel, path)
+    unmapped += [rel for _, (rel, _) in rest[len(free):]]
     pads, notes, problems = {}, [], []
     for note in sorted(taken):
         category, rel, path = taken[note]
@@ -2352,7 +2356,7 @@ def folder_kit(folder, key, files):
     if not pads:
         raise KitError("no readable one-shot in %s" % tilde(folder))
     notes.append("Pads by words in the file names (kick, snare, rim/side, clap, hat closed/chh, "
-                 "pedal, open/ohh, toms low to high, crash, ride, perc on the free pads). Each "
+                 "pedal, open/ohh, toms low to high, crash, ride; then perc and the other files on the free pads). Each "
                  "sample's peak normalised to %g dBFS; law 'simpler' at %g (velocity 127 = the "
                  "peak at 0 dBFS); hats in choke group 1; drums retrigger, hats and cymbals ring."
                  % (FOLDER_PEAK_DB, FOLDER_VEL))

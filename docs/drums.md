@@ -75,7 +75,7 @@ Put one-shots (wav, aif, flac or ogg) into a folder. Then, on the Drums view:
    there whenever you want another kit.
 2. Choose the folder.
 3. A line by the button says how many pads the kit has and which files it
-   could not place. The Steps part plays the new kit at once, and
+   could not fit. The Steps part plays the new kit at once, and
    both kit menus list it. There is no restart.
 
 The kit is named after the folder. Its samples are copied into megalooper's
@@ -105,9 +105,12 @@ Either way, the files are placed on pads by words in their names:
 | crash | 49 |
 | ride | 51 |
 | perc, shaker, cowbell and the like | the pads still free, up to 51 |
+| no drum word ("Drone 01", "Knock 3") | the pads still free after those, in file order |
 
-The tool prints where each file went. Rename the files it could not place,
-and import or run it again.
+So any folder of sounds makes a kit, not only a drum kit. A kit has 16 pads,
+36 to 51: the tool prints where each file went and which did not fit. To
+choose which sounds a full folder plays, rename them after a drum, or import
+a folder holding only those, and import or run it again.
 
 ## Choosing a kit
 

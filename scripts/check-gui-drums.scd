@@ -1262,8 +1262,9 @@ Routine {
                     d3.kitInfo(key)[\pads].asString);
                 ok.("...the Steps part plays it", (d3.kit(\steps) == key) and: { d3.kitState(\steps) == \ready },
                     [d3.kit(\steps), d3.kitState(\steps)].asString);
-                ok.("...and the line names the file it could not place",
-                    ~drumsImportSaid.contains("Imported My Kit!: 3 pads") and: { ~drumsImportSaid.contains("Not placed: weird thing.wav") },
+                ok.("...a file whose name says no drum takes a free pad: nothing is left over",
+                    ~drumsImportSaid.contains("Imported My Kit!: 4 pads") and: { ~drumsImportSaid.contains("Not placed").not }
+                        and: { d3.kitInfo(key)[\pads].includes(37) },
                     ~drumsImportSaid);
                 ok.("...and a second import of the folder is the same kit, not a second one",
                     ~drumsImportKey.(d3, src) == "my-kit", ~drumsImportKey.(d3, src));
