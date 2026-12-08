@@ -876,8 +876,16 @@ MeterAnalyzer {
     // bpm range. Ties resolve to fewer bars (the slower, simpler reading).
     *chooseBars { |loopDur, num, denom|
         var best, bestErr = inf;
+        // A long take (up to Looper.maxTakeSeconds) holds more than
+        // maxFallbackBars bars at any tempo in range: as many as keep the
+        // slowest in range then, so five minutes reads near preferredBpm, not
+        // as eight bars at 6 BPM. Up to maxFallbackBars bars of num/denom
+        // at bpmRangeLo (38.4 s of 4/4), the choice is as it always was.
+        var most = if((240 * maxFallbackBars * num / (denom * loopDur)) < bpmRangeLo) {
+            (loopDur * bpmRangeHi * denom / (240 * num)).floor.asInteger.max(maxFallbackBars)
+        } { maxFallbackBars };
         if(fallbackBars > 0) { ^fallbackBars };
-        (1..maxFallbackBars).do { |bars|
+        (1..most).do { |bars|
             var bpm = 240 * bars * num / (denom * loopDur);
             var err = (bpm.log - preferredBpm.log).abs;
             if(bpm < bpmRangeLo or: { bpm > bpmRangeHi }) { err = err + 10 };

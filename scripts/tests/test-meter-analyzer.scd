@@ -465,3 +465,21 @@ MeterAnalyzer.fallbackNum = orig[1];
 MeterAnalyzer.fallbackDenom = orig[2];
 MeterAnalyzer.fallbackBars = orig[3];
 }.value;
+
+// ---- the fallback on a long take ---------------------------------------------------------
+// A take can be 5 minutes (Looper.maxTakeSeconds). Up to 8 bars at 50 BPM
+// the fallback is as it was; past that it takes as many bars as keep the
+// tempo in range, nearest preferredBpm, not 8 bars at 6 BPM (2026-12-04).
+{
+var bars = MeterAnalyzer.fallbackBars, r;
+MeterAnalyzer.fallbackBars = 0;
+r = [10, 20, 30, 38].collect { |d| MeterAnalyzer.anchorToLength(d, 4, 4)[\k] };
+~tEq.("a fallback up to 38.4 s of 4/4 chooses its bars as it always did", r, [5, 8, 8, 8]);
+r = [39, 60, 300].collect { |d| MeterAnalyzer.anchorToLength(d, 4, 4) };
+~tAssert.("...a longer one keeps its tempo in range, near 110 BPM",
+    r.every { |x| (x[\bpm] - 110).abs < 6 }, r.collect { |x| [x[\k], x[\bpm].round(0.1)] }.asString);
+r = MeterAnalyzer.anchorToLength(300, 7, 8);
+~tAssert.("...in 7/8 too", r[\bpm].inclusivelyBetween(MeterAnalyzer.bpmRangeLo, MeterAnalyzer.bpmRangeHi),
+    [r[\k], r[\bpm]].asString);
+MeterAnalyzer.fallbackBars = bars;
+}.value;

@@ -290,8 +290,22 @@ Looper {
     // caller running in a Routine (boot.scd) holds off until it is safe.
     var <ready = false;
 
-    *new { |server, midiOut, bufDur=30|
+    *new { |server, midiOut, bufDur|
         ^super.new.init(server, midiOut, bufDur)
+    }
+
+    // The longest take, in seconds: the loop's buffer (and Undo's, and the
+    // next loop's) holds this much. A take that reaches it ends there and
+    // plays (prTakeLimit).
+    *maxTakeSeconds { ^300 }
+    // ...and never more than the server's synths can address: they carry a
+    // position in the buffer as a 32-bit float, exact in whole frames only
+    // up to 2^24 (5'49" at 48 kHz, 2'54" at 96 kHz). Past it the engine,
+    // which writes back what it reads on every block, would write the loop
+    // over itself with every other frame doubled. A second short of it, so
+    // the Autostart recorder's head (a Phasor to 2^24) never comes round.
+    *takeSecondsAt { |sampleRate|
+        ^this.maxTakeSeconds.min((2 ** 24 - sampleRate) / sampleRate)
     }
 
     // Where the repository lives, derived from where this class file actually is.
@@ -321,7 +335,7 @@ Looper {
     init { |aServer, aMidiOut, aBufDur|
         server = aServer;
         midiOut = aMidiOut;
-        bufDur = aBufDur;
+        bufDur = (aBufDur ? this.class.maxTakeSeconds).min(this.class.takeSecondsAt(server.sampleRate ? 48000));
         // Cmd-period frees every node and stops every routine: told, so the
         // looper can say so (cmdPeriod) instead of claiming a loop that plays.
         CmdPeriod.add(this);
@@ -448,6 +462,7 @@ Looper {
             // ---- the transport
             state: [\state, [\state], "\\empty, \\recording, \\playing, \\overdubbing or \\stopped"],
             refused: [\event, [\action, \why], "an action it would not take, and why, in words"],
+            takeLimit: [\event, [\seconds], "a take reached the longest the buffer holds (bufDur) and plays"],
             nextRecState: [\state, [\state], "the next loop: \\idle, \\armed, \\recording or \\stopping"],
             reverse: [\state, [\backwards], "the loop plays backwards"],
             reverseArmed: [\state, [\armed], "the other direction is armed for the next boundary"],
@@ -644,10 +659,33 @@ Looper {
     }
 
     prTakeStarted { |more|
+        var start = recStartTime;
         this.prLogEvent(\recordStart,
             (threshold: onsetThreshold, ana: this.analysisIn, in: inChannel).putAll(more), recStartTime);
         this.prSetState(\recording);
         "Recording...".postln;
+        // The buffer ends at bufDur: the take ends a moment before, as a
+        // press there would end it. Only this take: a later one has another
+        // start. (No bufDur: a Looper made without init, the tests'.)
+        bufDur !? { |d|
+            SystemClock.sched((d - 0.05).max(0), {
+                if((state == \recording) and: { recStartTime == start }) { this.prTakeLimit };
+                nil
+            })
+        };
+    }
+
+    // A take as long as the buffer: it ends and plays, and the window says why.
+    prTakeLimit {
+        this.stopRecordStartPlay;
+        ("The take reached the " ++ this.class.minSec(bufDur) ++ " limit: it plays.").postln;
+        this.changed(\takeLimit, bufDur);
+    }
+
+    // Seconds as m:ss, rounded down: 300 -> "5:00".
+    *minSec { |secs|
+        var whole = secs.floor.asInteger;
+        ^(whole div: 60).asString ++ ":" ++ (whole % 60).asString.padLeft(2, "0")
     }
 
     // ===================================================================
@@ -837,7 +875,8 @@ Looper {
         var pressAt = recStartTime;
         var levelsSnap = takeLevels;
 
-        loopDur = SystemClock.seconds - recStartTime;
+        // Never past the buffer: what the recorder wrote ends at its end.
+        loopDur = (SystemClock.seconds - recStartTime).min(buffer.numFrames / sr);
         dur     = loopDur;
         this.prFreeRecorder;
 

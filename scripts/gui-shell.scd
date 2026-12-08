@@ -332,6 +332,8 @@
         // An action the Looper would not take, from any surface: the footer
         // says so for 2.6 s, and the tile it was asked from stays dark.
         refused: { |looper, what, action, why| ~guiSay !? { |f| f.("Refused: " ++ (why ? action), \bad) } },
+        takeLimit: { |looper, what, secs|
+            ~guiSay !? { |f| f.("The take reached the " ++ Looper.minSec(secs) ++ " limit: it plays") } },
         tapStarved: { |looper, what, gap|
             gap !? { ~guiSay !? { |f| f.("The analysis tap was " ++ gap.round.asInteger
                 ++ " dB under the input: the reading may be wrong", \bad) } } },

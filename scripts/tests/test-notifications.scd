@@ -64,7 +64,8 @@ check.("Looper", Looper.notifications, saidIn.(["Looper.sc"] ++ looperParts.coll
 // note length and shape, the slices; LooperSlices). 87 the same day: the
 // roll, its drums and where it is (LooperRoll). 89 since 2026-11-28: what
 // the Clock reads (where the loop plays, Repeat, Shuffle) and its accent.
-~tEq.("the Looper lists 89 notifications", Looper.notifications.size, 89);
+// 90 since 2026-12-04: a take that reached the longest the buffer holds.
+~tEq.("the Looper lists 90 notifications", Looper.notifications.size, 90);
 // MegaSA's parts likewise (step 9).
 saParts = ["MegaSAMixer", "MegaSAStateJobs", "MegaSAGraph"];
 check.("MegaSA", MegaSA.notifications, saidIn.(["MegaSA.sc"] ++ saParts.collect { |n| n ++ ".sc" }));

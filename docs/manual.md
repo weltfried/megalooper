@@ -186,6 +186,12 @@ empty -> record  ->  play  ->  overdub  ->  play  ->  ...
 stopped -> play
 ```
 
+A take can be up to 5 minutes long. One that reaches 5 minutes ends there and
+plays, as if you had pressed, and the status line says so. The meter is read
+from up to 8 bars, so a take longer than that has no meter of its own: it
+plays and overdubs, and gets what the [fallback meter](#the-fallback-meter)
+gives (with it off, no meter; on, as many bars as put the tempo near 110 BPM).
+
 **Rec next loop** (`N`) records a new loop while this one plays: your
 instrument plus the loop after its effects. Press it and it starts on the next
 loop boundary. Press again to stop at the end of that pass; it keeps a whole

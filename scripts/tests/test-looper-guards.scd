@@ -186,6 +186,25 @@ l.free;
     ~tPut.(l, \bbcut, false);
 }.value;
 
+// ---- the longest take ------------------------------------------------------------------
+// The buffer holds 5 minutes, and never a position the server's 32-bit
+// float positions cannot name as a whole frame (2^24).
+~tEq.("the longest take is 5 minutes at 48 kHz", Looper.takeSecondsAt(48000), 300);
+~tAssert.("...and stays under 2^24 frames at 96 kHz", (Looper.takeSecondsAt(96000) * 96000) < (2 ** 24),
+    Looper.takeSecondsAt(96000).asString);
+~tEq.("...said as m:ss", [Looper.minSec(300), Looper.minSec(173.76)], ["5:00", "2:53"]);
+// A take at the limit (its timer: prTakeStarted) ends and plays, no longer
+// than the buffer though the clock says more, and says why.
+l = playing.();
+~tPut.(l, \buffer, Buffer.new(~tGet.(l, \server), 14400, 2, 0));
+~tPut.(l, \bufDur, 0.3);
+~tPut.(l, \state, \recording);
+~tPut.(l, \recStartTime, SystemClock.seconds - 1);
+r = heard.(l, { l.prTakeLimit });
+~tEq.("a take at the limit ends and plays", l.state, \playing);
+~tEq.("...as long as the buffer, not the second the clock says", ~tGet.(l, \loopFrames), 14400);
+~tAssert.("...and says it reached the limit", said.(r, \takeLimit).any { |x| x[1] == 0.3 }, r.asString);
+
 // ---- free ------------------------------------------------------------------------------
 l = playing.();
 l.timeline.armAt(\halfTime, SystemClock.seconds + 10, {});
