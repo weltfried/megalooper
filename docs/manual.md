@@ -661,7 +661,7 @@ Sound, FX, Drums, Synth and Setup) plus Calibrate, and a footer.
   block the **count**, the beat group the loop is in, big, with the count-in
   before an event; and beside it the **bar grid**, a cell per beat with the
   bar lines in ink, the beat groups marked and the beat under the playhead
-  filled. On every other view it folds into a 56 px **strip** — state, take,
+  filled, the loop's waveform faintly under it. On every other view it folds into a 56 px **strip** — state, take,
   position, lamp and meter — so they never leave the screen.
 - **The views**:
 
@@ -873,7 +873,12 @@ into a state you didn't intend.
   beat group's head with every other group faintly shaded, the odd bar of
   uneven bars marked along its top, the beats played this pass shaded and the
   beat under the playhead filled in the state's colour (the hatch on a break),
-  with `BAR 2/2 · BEAT 3/7` and `3.42 / 7.00 s` over it. Read off the engine's
+  with `BAR 2/2 · BEAT 3/7` and `3.42 / 7.00 s` over it. Under the cells, faintly,
+  the **loop's waveform** from its start to its end, so you can see where the notes
+  and the gaps fall against the beats. It is read from the loop's audio once
+  the take is in, again when an overdub ends (and every pass while one goes on,
+  for loops up to a minute), after a multiply or the next loop, and comes back
+  with Undo; a long loop takes a few seconds to show it. Read off the engine's
   own phase bus 20 times a second and predicted between the reads, so it
   cannot drift against the audio. With no meter detected it falls back to
   elapsed/total alone rather than inventing a beat. **Bar 1 beat 1 is where you pressed

@@ -279,6 +279,9 @@ Looper {
     // The loop cut into slices at its notes (LooperSlices): the engine's
     // slice table. Made when first asked for (slicesPart).
     var slicesPart;
+    // The loop's waveform for the bar grid (LooperWave): its peaks. Made
+    // when first asked for (wavePart).
+    var wavePart;
     // A roll that halves (LooperRoll), made when first asked for (rollPart),
     // and the bus the engine publishes its playhead on for the drums' roller.
     var rollPart, <rollPosBus;
@@ -471,6 +474,7 @@ Looper {
             noteLength: [\state, [\length], "how short the loop's notes are, 0 (as played) .. 1 (shortest)"],
             noteShape: [\state, [\shape], "how a shortened note ends: \\gate or \\decay"],
             slices: [\state, [\count], "the loop cut into this many slices a pass, at its notes (0: none yet)"],
+            wavePeaks: [\state, [\count], "the loop's waveform, this many peaks across it (wavePeaks; 0: none)"],
             roll: [\state, [\amount], "the roll's pedal, 0 (off) .. 1 (the shortest window)"],
             rollDrums: [\state, [\on], "the drums roll with the loop"],
             rolling: [\state, [\state], "the roll: \\off, \\armed (for a group head), \\on or \\landing"],
@@ -573,6 +577,7 @@ Looper {
         tapLevelSynth = nil; monitorSynth = nil; overdubSynth = nil; chainPart !? { |c| c.forget };
         keyPart !? { |k| k.forget };
         slicesPart !? { |p| p.forget };
+        wavePart !? { |p| p.forget };
         rollPart !? { |p| p.forget };
         clickRoutine = nil; chordRoutine = nil;
         dissolveRoutine = nil; this.timeline.forget; this.transport.forget;
@@ -656,6 +661,8 @@ Looper {
         this.prClearOnsetPattern;
         // The slices too: the new take's come with its analysis.
         this.slicesPart.clear;
+        // And its waveform, read once its length is final.
+        this.wavePart.clear;
     }
 
     prTakeStarted { |more|
@@ -957,6 +964,8 @@ Looper {
                 this.prBuildOnsetPattern(onsetsSnap, newFrames / sr);
                 // The loop's notes, cut where the pattern's attacks are.
                 this.slicesPart.build(this.prOnsetFrames);
+                // Its waveform, for the bar grid.
+                this.wavePart.read;
                 onAnalysis.value(result);
                 this.startTempoClocks(result);
             };
@@ -1003,6 +1012,8 @@ Looper {
             if(analyzeOverdubs) { this.startOverdubAnalysis };
             this.keyPart.overdubStarted;
             this.prSetState(\overdubbing);
+            // The waveform follows the overdub a pass at a time.
+            this.wavePart.overdubStarted;
             this.prLogEvent(\overdubStart, ());
             "Overdubbing.".postln;
         };
@@ -1015,6 +1026,8 @@ Looper {
             this.keyPart.overdubEnded;
             this.prSetState(\playing);
             this.prLogEvent(\overdubEnd, ());
+            // The waveform with the overdub in, once the recorder has faded.
+            this.wavePart.read(0.1);
             "Playing.".postln;
             if(analyzeOverdubs) {
                 this.stopOverdubAnalysis;
@@ -1760,6 +1773,11 @@ Looper {
     // many slices a pass of the loop has (0: none yet, or none).
     slicesPart { ^slicesPart ?? { slicesPart = LooperSlices(this) } }
     sliceCount { ^slicesPart !? { |p| p.count } ? 0 }
+
+    // The waveform's part (LooperWave), made when first asked for, and the
+    // loop's peaks (0..1 a column, from its start), or nil.
+    wavePart { ^wavePart ?? { wavePart = LooperWave(this) } }
+    wavePeaks { ^wavePart !? { |p| p.peaks } }
     // For the part: the loop's buffer, where the loop starts in it and how
     // long it is (frames); an n_set for the engine, or nil with none; the
     // onset notes' pattern as frames from the loop's start.
@@ -1821,6 +1839,7 @@ Looper {
         if(notesBackwards) { notesBackwards = false; this.prNotesBackwardsSaid };
         // Its slices: the old ones repeated, searched again in its own audio.
         this.slicesPart.rebuild;
+        this.wavePart.read;
         // Spawn the new engine FIRST (phase-aligned to this boundary via
         // spawnEngine's loopStartTime), then free the old one — no silent gap.
         // Tempo/MIDI clocks are intentionally left running: same tempo, so Live
@@ -2144,6 +2163,7 @@ Looper {
         this.keyPart.clear;
         this.prClearOnsetPattern;
         this.slicesPart.clear;
+        this.wavePart.clear;
         this.prSetTapStarved(nil);
         this.prSetState(\empty);
         "Cleared.".postln;
@@ -3160,8 +3180,9 @@ Looper {
         };
         loopFrames = newFrames;
         engineSynth !? { |s| s.set(\loopFrames, newFrames) };
-        // The slices again in each pass of the longer loop.
+        // The slices again in each pass of the longer loop, and the waveform.
         this.slicesPart.sync;
+        this.wavePart.read;
         this.prScaleResultLength(factor);
         this.prGranularFollow;
         this.prLogEvent(\multiply, (factor: factor, loopDur: this.loopDuration));
@@ -3258,6 +3279,7 @@ Looper {
         this.onsetNotesPart.restoreTake(undoState);
         this.keyPart.restoreTake(undoState);
         this.slicesPart.restoreTake(undoState);
+        this.wavePart.restoreTake(undoState);
         if(undoState.state == \empty) {
             this.stopPlayback;
             this.prSetState(\empty);
@@ -3294,7 +3316,8 @@ Looper {
         // The onset notes' pattern and dice belong to the buffer contents
         // snapshotted here; without them, undo restores the audio and leaves
         // the previous take's rhythm playing over it (LooperOnsetNotes.takeState).
-        ).putAll(this.onsetNotesPart.takeState).putAll(this.keyPart.takeState).putAll(this.slicesPart.takeState);
+        ).putAll(this.onsetNotesPart.takeState).putAll(this.keyPart.takeState).putAll(this.slicesPart.takeState)
+            .putAll(this.wavePart.takeState);
     }
 
     startTempoClocks { |result|
@@ -3469,6 +3492,7 @@ Looper {
         chainPart !? { |c| c.free };
         keyPart !? { |k| k.free };
         slicesPart !? { |p| p.free };
+        wavePart !? { |p| p.forget };
         rollPosBus !? { |b| b.free };
         recSynth !? { |s| s.free };
         autostartSynth !? { |s| s.free };

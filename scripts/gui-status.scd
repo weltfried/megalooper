@@ -278,6 +278,74 @@
     };
 };
 
+// ---- The loop's waveform, under the grid ------------------------------------------------
+// The loop's peaks (Looper.wavePeaks, LooperWave: one a column from the loop's
+// start, where the grid starts) drawn ONCE into a picture per grid view, at
+// twice the view's size for a sharp line on a Retina screen, and again only
+// when the peaks, the view's size or the theme change. A repaint at 20 Hz
+// then costs one drawImage, not a shape per column: the old scrolling
+// envelope cost the MIDI clock its steadiness (gui-analysis.scd).
+//
+// Mirrored round the middle and scaled to the loop's loudest peak, its height
+// on a square-root curve so a quiet passage still shows beside a loud one.
+~statusWaveImages = IdentityDictionary.new;
+// The picture for grid view `v` at its size now (w x h, the grid's own
+// height), or nil with no peaks. Built off the paint: Pen has one painter,
+// and an Image drawn into inside a view's drawFunc would take it from the
+// view. A paint that finds the picture stale draws the one it has, stretched,
+// and asks for a new one (~statusWaveBuild, deferred), which repaints.
+~statusWaveImageFor = { |v, w, h, compact|
+    var peaks = ~looper !? { |l| l.wavePeaks }, have = ~statusWaveImages[v], key;
+    if(peaks.isNil or: { peaks.isEmpty } or: { w < 2 } or: { h < 2 }) { nil } {
+        key = ~statusWaveKey.(peaks, w, h, compact);
+        if((have.isNil or: { have[\key] != key }) and: { ~statusWaveAsked[v] != key }) {
+            ~statusWaveAsked[v] = key;
+            { ~statusWaveBuild.(v, peaks, w, h, key); if(v.isClosed.not) { v.refresh } }.defer(0.01);
+        };
+        have !? { |x| x[\img] }
+    }
+};
+~statusWaveAsked = IdentityDictionary.new;
+~statusWaveKey = { |peaks, w, h, compact|
+    [peaks.identityHash, w.round.asInteger, h.round.asInteger, ~gt[\ink].identityHash, compact == true]
+};
+~statusWaveBuild = { |v, peaks, w, h, key|
+    var img, n = peaks.size, mx = peaks.maxItem.max(1e-4), cols = key[1], rows = key[2], ink = ~gt[\ink];
+    // The peaks may have moved on while this waited: the next paint asks again.
+    if((~looper !? { |l| l.wavePeaks }) === peaks) {
+        ~statusWaveImages[v] !? { |x| x[\img].free };
+        img = Image.new(cols * 2, rows * 2);
+        img.fill(Color.clear);
+        img.draw {
+            Pen.scale(2, 2);
+            Pen.fillColor = ink;
+            // One column a pixel: the loudest of the peaks it covers.
+            cols.do { |x|
+                var a = (x * n / cols).floor.asInteger, b = (((x + 1) * n / cols).floor.asInteger).max(a + 1).min(n);
+                var p = 0, hh;
+                (a..(b - 1)).do { |i| if(peaks[i] > p) { p = peaks[i] } };
+                hh = ((p / mx).sqrt * rows * 0.92).max(0.5);
+                Pen.addRect(Rect(x, (rows - hh) / 2, 1, hh));
+            };
+            Pen.fill;
+        };
+        ~statusWaveImages[v] = (key: key, img: img);
+    };
+};
+// The peaks changed (a take, an overdub, an undo, a clear): the grids ask for
+// new pictures at their next paint; none at all once the loop is gone.
+~statusWaveChanged = {
+    if((~looper !? { |l| l.wavePeaks }).isNil) { ~statusWaveFree.() };
+    [~guiPositionView, ~guiPositionStrip].do { |v| v !? { |x| if(x.isClosed.not) { x.refresh } } };
+};
+~statusWaveFree = {
+    ~statusWaveImages.do { |x| x[\img].free };
+    ~statusWaveImages.clear;
+    ~statusWaveAsked.clear;
+};
+~guiTeardowns = ~guiTeardowns ? ();
+~guiTeardowns[\statusWave] = { ~statusWaveFree.() };
+
 // ---- The bar grid --------------------------------------------------------------------
 // One UserView, not a widget per beat: per frame n beat cells, n lines and one
 // playhead, n <= 28 or so. The beat under the playhead is filled in the
@@ -295,6 +363,13 @@
     var brk = l.notNil and: { l.onBreak };
     var r = l !? { |x| x.countResult };
     var n, bi, cw, x, cur, ink, i, text, stripe, starts, inBar, heads, shade, a, bar0, counting;
+    // The loop's waveform (~statusWaveImageFor), over the cells and under
+    // the lines: faint, so the beats read first.
+    var wave = {
+        ~statusWaveImageFor.(v, w, gh, compact) !? { |img|
+            Pen.drawImage(Rect(0, top, w, gh), img, nil, 'sourceOver', if(compact == true) { 0.32 } { 0.26 });
+        };
+    };
     Pen.fillColor = ~gt[\panel];
     Pen.addRect(Rect(0, top, w, gh));
     Pen.fill;
@@ -364,6 +439,7 @@
                     Pen.fill;
                 };
             };
+            wave.();
             // The beat lines, then the bar lines over them: a bar line is a
             // beat line too, and drawing the heavy one second means it wins.
             Pen.fillColor = ~gt[\line];
@@ -409,6 +485,7 @@
                 Pen.addRect(Rect(0, top, w * frac, gh));
                 Pen.fill;
             };
+            wave.();
         };
         // The playhead, standing proud of the grid.
         if(running) {
@@ -1119,6 +1196,8 @@
         readingIndex: { ~statusPaintTake !? { |f| f.() } },
         // Half-time: the take's ½.
         halfTime: { ~statusRepaintGrids !? { |f| f.() } },
+        // The loop's waveform under the grid.
+        wavePeaks: { ~statusWaveChanged !? { |f| f.() } },
         // A take the analysis tap heard far below the input: the take's hint
         // says it until the next take (the footer says it too: the shell's).
         tapStarved: { ~statusPaintTake !? { |f| f.() } },

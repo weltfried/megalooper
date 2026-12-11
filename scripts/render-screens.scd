@@ -83,6 +83,16 @@ take = (numerator: 7, denominator: 8, bpm: 103.2, k: 4, sub: 1, n: 29, tau: tau,
 ~looper.instVarPut(\phaseBus, (get: { |self, action| action.value(~renderPhase) }));
 ~looper.instVarPut(\onsets, List.newFrom([0, 2, 4, 6, 7, 9, 11, 13, 14, 16, 18, 20, 21, 23, 24, 26, 27, 28]
     .collect { |i| [i * tau, if([0, 7, 14, 21].includes(i)) { 1.0 } { 0.5 }] }));
+// Its waveform under the grid (LooperWave's peaks): a pluck on each onset,
+// ringing out, over a quiet floor.
+thisThread.randSeed = 29;
+~looper.wavePart.instVarPut(\peaks, FloatArray.fill(1024, { |c|
+    var t = c / 1024 * 29;
+    var v = (~looper.instVarAt(\onsets)).inject(0.01.rand + 0.005, { |acc, o|
+        var dt = t - (o[0] / tau);
+        if(dt >= 0) { acc.max(o[1] * 0.7 * exp(dt.neg / 0.45)) } { acc } });
+    (v * (0.85 + 0.15.rand)).min(1)
+}));
 
 // Megalooper SA on a stub (saSystem has no bass input), and real drums as
 // the Drums view sees them.

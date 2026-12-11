@@ -53,7 +53,7 @@ var looperSkip, looperParts, saParts, drumsParts;
 
 // The Looper's parts: each says its changes as the Looper's, held to the
 // Looper's table here.
-looperParts = ["LooperOnsetNotes", "LooperChainRecorder", "LooperGrains", "LooperCutter", "LooperKey", "LooperSlices", "LooperRoll"];
+looperParts = ["LooperOnsetNotes", "LooperChainRecorder", "LooperGrains", "LooperCutter", "LooperKey", "LooperSlices", "LooperRoll", "LooperWave"];
 check.("Looper", Looper.notifications, saidIn.(["Looper.sc"] ++ looperParts.collect { |n| n ++ ".sc" }, "prSetGranular"));
 ~tEq.("a part of the Looper says its changes as the Looper's (looper.changed), never as its own, which nobody hears",
     looperParts.select { |n| code.(n ++ ".sc").findRegexp("this\\.changed\\(").notEmpty }, []);
@@ -65,7 +65,8 @@ check.("Looper", Looper.notifications, saidIn.(["Looper.sc"] ++ looperParts.coll
 // roll, its drums and where it is (LooperRoll). 89 since 2026-11-28: what
 // the Clock reads (where the loop plays, Repeat, Shuffle) and its accent.
 // 90 since 2026-12-04: a take that reached the longest the buffer holds.
-~tEq.("the Looper lists 90 notifications", Looper.notifications.size, 90);
+// 91 since 2026-12-11: the loop's waveform for the bar grid.
+~tEq.("the Looper lists 91 notifications", Looper.notifications.size, 91);
 // MegaSA's parts likewise (step 9).
 saParts = ["MegaSAMixer", "MegaSAStateJobs", "MegaSAGraph"];
 check.("MegaSA", MegaSA.notifications, saidIn.(["MegaSA.sc"] ++ saParts.collect { |n| n ++ ".sc" }));

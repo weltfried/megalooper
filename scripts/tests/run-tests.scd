@@ -29,6 +29,7 @@ var files = [
     "test-dissolve.scd",
     "test-rhythm-echo.scd",
     "test-slices.scd",
+    "test-wave.scd",
     "test-notes.scd",
     "test-roll.scd",
     "test-live-signals.scd",
