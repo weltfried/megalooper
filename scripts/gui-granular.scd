@@ -129,8 +129,9 @@
 // its line, and the grid. The Clock's title is greyed while Cloud plays (a
 // plain View has no alpha), and its controls still set: a switch starts
 // from them.
-// Cloud's sections are not dimmed for the Clock: Level, Pitch, Detune,
-// Position and Spray are both engines'; the tips say which are Cloud's only.
+// What the engine leaves alone (LooperGrains.idleKeys) is faded, Cloud's
+// for the Clock and the Clock's for Cloud (~granularPaintIdle); Level,
+// Pitch, Detune, Position, Spray, the window and Chords are both engines'.
 ~granularDivisionWords = LooperGrains.divisions.collect { |d|
     if(d >= 1) { d.asInteger.asString } { "1/" ++ (1 / d).round(1).asInteger } };
 ~granularPaintClock = {
@@ -152,8 +153,50 @@
         ~granularRampLoops !? { |f| if(f.isClosed.not) { f.value = l.pulsarLoops } };
         ~granularClockTitle !? { |t| if(t.isClosed.not) {
             t.string_(if(clock) { "Clock" } { "Clock · plays when the engine is Clock" })
-                .stringColor_(if(clock) { ~gt[\ink] } { ~gt[\mute] })
+                .stringColor_(if(clock) { ~gt[\ink] } { ~granularFaded.(~gt[\mute]) })
         } };
+        ~granularPaintIdle.();
+    };
+};
+
+// The controls the engine playing does not read, faded: the bar and its
+// words, a segment row, the Ramp tile and its loops, a section whose every
+// row is idle (its title too), the Clock column's captions. They still set,
+// so the other engine can be got ready before the switch.
+~granularIdleAlpha = 0.3;
+~granularFaded = { |c| ~gt[\bg].blend(c, 0.4) };
+~granularClockCaps = List.new;
+~granularSectionTitles = List.new;
+~granularPaintIdle = {
+    var l = ~looper, idle, isIdle, open = { |v| v.notNil and: { v.isClosed.not } };
+    l !? {
+        idle = LooperGrains.idleKeys(l.granularEngine);
+        isIdle = { |k| idle.includes(k) };
+        ~granularWidgets.keysValuesDo { |k, w|
+            var off = isIdle.(k);
+            if(open.(w[\slider])) { w[\slider].dim_(if(off) { ~granularIdleAlpha } { 1 }) };
+            if(open.(w[\label])) { w[\label].stringColor_(if(off) { ~granularFaded.(~gt[\ink]) } { ~gt[\ink] }) };
+            if(open.(w[\name])) { w[\name].stringColor_(if(off) { ~granularFaded.(~gt[\mute]) } { ~gt[\mute] }) };
+        };
+        [[~granularDivisionSeg, \granularDivision], [~granularGroupsSeg, \granularGroups],
+            [~granularReadsSeg, \granularReads], [~granularOctaveSeg, \granularOctave]].do { |sk|
+            sk[0] !? { |sg| if(open.(sg[\view])) { sg[\view].dim_(if(isIdle.(sk[1])) { ~granularIdleAlpha } { 1 }) } };
+        };
+        if(open.(~granularRampTile)) { ~granularRampTile.dim_(if(isIdle.(\pulsarRamp)) { ~granularIdleAlpha } { 1 }) };
+        if(open.(~granularRampLoops)) {
+            ~granularRampLoops.normalColor_(if(isIdle.(\pulsarLoops)) { ~granularFaded.(~gt[\ink]) } { ~gt[\ink] })
+        };
+        if(open.(~granularReadsHint)) {
+            ~granularReadsHint.stringColor_(if(isIdle.(\granularReads)) { ~granularFaded.(~gt[\mute]) } { ~gt[\mute] })
+        };
+        ~granularClockCaps.do { |c|
+            if(open.(c)) { c.stringColor_(if(isIdle.(\granularDivision)) { ~granularFaded.(~gt[\mute]) } { ~gt[\mute] }) }
+        };
+        ~granularSectionTitles.do { |st|
+            if(open.(st[\title])) {
+                st[\title].stringColor_(if(st[\keys].every(isIdle)) { ~granularFaded.(~gt[\ink]) } { ~gt[\ink] })
+            };
+        };
     };
 };
 
@@ -186,9 +229,10 @@
         .action_({ |sl| ~controlDo.(("looper." ++ p[\key]).asSymbol, \position, sl.value, \gui) }),
         ("looper." ++ p[\key]).asSymbol, p[\tip]);
     var text = ~guiMonoText.(~granularFormat.(p, val), 14, ~gt[\ink]).align_(\right);
-    ~granularWidgets.put(p[\key], (slider: slider, label: text, param: p));
+    var name = ~guiText.(p[\label], 14, ~gt[\mute]).toolTip_(p[\tip]);
+    ~granularWidgets.put(p[\key], (slider: slider, label: text, name: name, param: p));
     VLayout(
-        HLayout(~guiText.(p[\label], 14, ~gt[\mute]).toolTip_(p[\tip]), nil, text).margins_(0),
+        HLayout(name, nil, text).margins_(0),
         slider
     ).spacing_(3).margins_(0)
 };
@@ -201,12 +245,14 @@
 // rows, under a hint as its title's tooltip.
 ~granularSection = { |title, hint, keys|
     var cc = ~guiMonoText.("", 11, ~gt[\mute]).align_(\right);
+    var head = ~guiText.(title, 18, nil, true).toolTip_(hint);
+    ~granularSectionTitles.add((title: head, keys: keys));
     ~midiWatch.(cc, { |t|
         t.string_(keys.collect { |k| ~midiWords.(("looper." ++ k).asSymbol) !? { |w| w.split($,).first } }
             .reject(_.isNil).join(" · "))
     });
     View().layout_(VLayout(*([
-        HLayout(~guiText.(title, 18, nil, true).toolTip_(hint), nil, cc).margins_(0)
+        HLayout(head, nil, cc).margins_(0)
     ] ++ keys.collect { |k| ~granularRowFor.(k) } ++ [nil])).margins_([22, 16, 22, 16]).spacing_(13))
 };
 
@@ -220,7 +266,8 @@
 // bare `~guiTeardowns[\granular] = ...` throws there on a nil registry and takes
 // the whole test file down with it.
 ~guiTeardowns = ~guiTeardowns ? ();
-~guiTeardowns[\granular] = { ~granularWidgets = IdentityDictionary.new };
+~guiTeardowns[\granular] = { ~granularWidgets = IdentityDictionary.new;
+    ~granularClockCaps = List.new; ~granularSectionTitles = List.new };
 
 // ---- Pane -----------------------------------------------------------------
 // The right half of the Sound view: the switch, Reset tweaks and the preset
@@ -228,13 +275,16 @@
 // window as four tiles.
 ~buildGranularPane = {
     var pane = View().background_(~gt[\bg]);
-    var preset, rule = { ~guiRule.(true) };
+    var preset, rule = { ~guiRule.(true) }, clockCap;
     // Deferred preset routines from a previous build would otherwise keep
     // writing into the widgets this rebuild is about to destroy.
     ~presetStopTimers.(\granular);
     // Rebuilt from scratch below; anything still in here points at views this
     // build is replacing.
     ~granularWidgets = IdentityDictionary.new;
+    ~granularClockCaps = List.new;
+    ~granularSectionTitles = List.new;
+    clockCap = { |str| var c = ~guiCaption.(str, 11); ~granularClockCaps.add(c); c };
     preset = ~guiPresetParts.(\granular, (
         menu: "Saved granular setups: morph plus every control below, including the window shape and Chords.\n"
             "Choosing one recalls it straight away — a running granular layer follows without stopping.",
@@ -371,16 +421,16 @@
             [View().layout_(VLayout(
                 ~granularClockTitle = ~guiText.("Clock", 18, nil, true)
                     .toolTip_("The Clock engine's grid: how many grains a beat, or one a beat group"),
-                ~guiCaption.("PER BEAT", 11),
+                clockCap.("PER BEAT"),
                 ~granularDivisionSeg[\view],
-                ~guiCaption.("ON", 11),
+                clockCap.("ON"),
                 ~granularGroupsSeg[\view],
-                ~guiCaption.("READS", 11),
+                clockCap.("READS"),
                 ~granularReadsSeg[\view],
                 ~granularReadsHint,
-                ~guiCaption.("PULSARS · OCTAVE", 11),
+                clockCap.("PULSARS · OCTAVE"),
                 ~granularOctaveSeg[\view],
-                HLayout(~granularRampTile, ~guiCaption.("LOOPS", 11), ~granularRampLoops).margins_(0).spacing_(8),
+                HLayout(~granularRampTile, clockCap.("LOOPS"), ~granularRampLoops).margins_(0).spacing_(8),
                 nil
             ).margins_([22, 16, 22, 16]).spacing_(8)), stretch: 1],
             rule.(),

@@ -28,6 +28,9 @@ LooperTile : UserView {
     var <align = \center, <labelFont, <subFont, <swFont, <subAlpha = 0.8, <pad = 10;
     var <mark, <underline;
     var pressed = false, fit = true;
+    // The opacity it is drawn at (LooperBar's dim): a control that does
+    // nothing now shows faded and still takes a press.
+    var <dim = 1;
 
     *new { |parent, bounds|
         ^super.new(parent, bounds).initLooperTile
@@ -72,6 +75,7 @@ LooperTile : UserView {
     font { ^labelFont }
     font_ { |f| labelFont = f; this.prFit; this.prRefresh }
     enabled_ { |flag| if(flag != this.enabled) { super.enabled_(flag); this.prRefresh } }
+    dim_ { |a| if((a ? 1) != dim) { dim = a ? 1; this.prRefresh } }
     // A width given from outside ends the fitting.
     fixedWidth_ { |w| fit = false; super.fixedWidth_(w) }
     fixedSize_ { |size| fit = false; super.fixedSize_(size) }
@@ -157,7 +161,7 @@ LooperTile : UserView {
         var label = (st[0] ? "").asString;
         var ink = st[1] ?? { defaultInk ?? { Color.white } };
         var fill = st[2] ?? { defaultFill };
-        var a = if(this.enabled) { 1 } { 0.4 };
+        var a = (if(this.enabled) { 1 } { 0.4 }) * dim;
         var half, top, lh;
         if(hatch) {
             Pen.fillColor = hatchDark ?? { Color.new255(11, 11, 12) };

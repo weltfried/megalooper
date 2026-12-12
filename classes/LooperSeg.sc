@@ -21,6 +21,9 @@ LooperSeg : UserView {
     var <items, <value = -1, <>cycles = true;
     var <fill, <fillInk, <base, <ink, <line, <font, <gap = 0, <columns, <rowHeight = 30, <pad = 8;
     var pressed, fit = true, painted = false;
+    // The opacity it is drawn at (LooperBar's dim): a control that does
+    // nothing now (the other engine's) shows faded and still takes a press.
+    var <dim = 1;
 
     *new { |parent, bounds|
         ^super.new(parent, bounds).initLooperSeg
@@ -61,6 +64,7 @@ LooperSeg : UserView {
     rowHeight_ { |px| rowHeight = px ? 30; this.prFit; this.prRefresh }
     pad_ { |px| pad = px ? 8; this.prFit; this.prRefresh }
     enabled_ { |flag| if(flag != this.enabled) { super.enabled_(flag); this.prRefresh } }
+    dim_ { |a| if((a ? 1) != dim) { dim = a ? 1; this.prRefresh } }
     // A width given from outside ends the fitting.
     fixedWidth_ { |w| fit = false; super.fixedWidth_(w) }
     fixedSize_ { |size| fit = false; super.fixedSize_(size) }
@@ -126,7 +130,7 @@ LooperSeg : UserView {
     prDraw {
         var b = this.bounds, cols = this.prCols;
         var cw = (b.width - ((cols - 1) * gap)) / cols;
-        var a = if(this.enabled) { 1 } { 0.4 };
+        var a = (if(this.enabled) { 1 } { 0.4 }) * dim;
         var fade = { |c, k| Color(c.red, c.green, c.blue, c.alpha * k) };
         items.do { |it, i|
             var c = i % cols, r = i div: cols;

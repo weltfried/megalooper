@@ -75,6 +75,18 @@ LooperGrains {
             "Grains on a clock of their own: on the beat, on the beat groups, or scattered into a cloud."
         ]
     }
+    // What an engine (index into engineNames) leaves alone: the controls only
+    // the other one's synth reads (clockArgs; args, which the Clock's graph
+    // takes only Level, Pitch, Detune, Position, Spray and the window from).
+    // They still set, for a switch to start from; the Grains pane fades them.
+    *idleKeys { |engine|
+        ^if(engine == 1) {
+            #[\granularMorph, \granularSize, \granularDensity, \granularSizeRand, \granularScan]
+        } {
+            #[\granularDivision, \granularGroups, \granularReads, \granularOctave, \pulsarRamp, \pulsarLoops,
+                \granularScatter, \granularLength, \granularAccent, \granularPulsar, \granularMask]
+        }
+    }
     // The Clock's grains per beat, as the view and MIDI offer them.
     *divisions { ^[0.25, 0.5, 1, 2, 3, 4, 6, 8] }
 

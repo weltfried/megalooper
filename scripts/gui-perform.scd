@@ -823,7 +823,10 @@
     if(l.notNil and: { ~granularPerformButton.notNil } and: { ~granularPerformButton.isClosed.not }) {
         ~guiLayerPaint.(~granularPerformButton, l.granularOn, \grain);
         ~performPaintBand.(\grain, l.granularOn);
-        [~granularSlider, ~performGrainAmp].do { |b| b !? { b.dim_(if(l.granularOn) { 1 } { 0.3 }) } };
+        // Morph faded on the Clock too, which does not read it (LooperGrains.idleKeys).
+        [[~granularSlider, \granularMorph], [~performGrainAmp, \granularAmp]].do { |bk|
+            bk[0] !? { |b| b.dim_(if(l.granularOn and: { LooperGrains.idleKeys(l.granularEngine).includes(bk[1]).not }) { 1 } { 0.3 }) }
+        };
         ~performSetChips.(\grainShape, ~performGrainChips,
             ~performGrainChipWords.(l.granularMorph, l.granularPitch, l.granularEnv, l.granularFollowChords,
                 l.granularEngine, l.granularGroups, l.granularDivision, l.granularPulsar, l.granularReads),

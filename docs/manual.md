@@ -1315,7 +1315,10 @@ The **ENGINE** tiles choose how the grains are made:
 Switching while the grains play changes over at once. **Level**, **Pitch**,
 **Detune**, **Position**, **Spray**, the **Window** and **Chords** work for
 both engines. **Morph**, **Grain size**, **Density**, **Size rand** and
-**Scan** are Cloud's only. The Clock's title is greyed while Cloud plays.
+**Scan** are Cloud's only, and are faded while the Clock plays; the Clock's
+column and its **Grains** section are faded while Cloud plays (on Perform,
+Morph's bar fades on the Clock too). A faded control still sets, so you can
+get the other engine ready before you switch.
 
 | Control | Range | What it does |
 | --- | --- | --- |

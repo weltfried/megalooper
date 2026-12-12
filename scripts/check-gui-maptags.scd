@@ -902,6 +902,38 @@ Routine {
             [~performChipNames[\grainShape], ~performChipLit[\grainShape]].asString);
     });
 
+    // What the engine playing leaves alone, faded (LooperGrains.idleKeys,
+    // 2026-12-11): Cloud's controls on the Clock, the Clock's on Cloud.
+    section.("the Grains pane fades what the engine does not read", {
+        var l = ~looper, was = l.granularEngine, w = ~granularWidgets, faded = ~granularFaded.(~gt[\ink]);
+        var title = { |str| ~granularSectionTitles.detect { |st| st[\title].string == str } [\title] };
+        var paint = { |e| l.granularEngine = e; ~granularPaintClock.() };
+        // Qt hands a colour back in 8 bits a channel.
+        var same = { |a, b| [\red, \green, \blue].every { |c| (a.perform(c) - b.perform(c)).abs < 0.01 } };
+        paint.(1);
+        ok.("the Clock: Morph, Size, Density, Size random and Scan faded, bar and words; Level, Pitch, Position not",
+            [\granularMorph, \granularSize, \granularDensity, \granularSizeRand, \granularScan].every { |k|
+                (w[k][\slider].dim == ~granularIdleAlpha) and: { same.(w[k][\label].stringColor, faded) } }
+                and: { [\granularAmp, \granularPitch, \granularDetune, \granularPosition, \granularSpray].every { |k|
+                    (w[k][\slider].dim == 1) and: { same.(w[k][\label].stringColor, ~gt[\ink]) } } },
+            w.collect { |x| x[\slider].dim }.asString);
+        ok.("...the Grain section, all Cloud's, its title faded too; Blend's not (Level plays)",
+            (same.(title.("Grain").stringColor, faded)) and: { same.(title.("Blend").stringColor, ~gt[\ink]) });
+        ok.("...the Clock's own column as it is",
+            [~granularDivisionSeg, ~granularGroupsSeg, ~granularReadsSeg, ~granularOctaveSeg].every { |sg| sg[\view].dim == 1 }
+                and: { ~granularRampTile.dim == 1 } and: { same.(title.("Grains").stringColor, ~gt[\ink]) });
+        paint.(0);
+        ok.("Cloud: the Clock's column faded, its segments, Ramp, captions and the Grains section",
+            [~granularDivisionSeg, ~granularGroupsSeg, ~granularReadsSeg, ~granularOctaveSeg].every { |sg| sg[\view].dim == ~granularIdleAlpha }
+                and: { ~granularRampTile.dim == ~granularIdleAlpha }
+                and: { ~granularClockCaps.every { |c| same.(c.stringColor, ~granularFaded.(~gt[\mute])) } }
+                and: { same.(title.("Grains").stringColor, faded) }
+                and: { [\granularScatter, \granularLength, \granularAccent, \granularPulsar, \granularMask].every { |k| w[k][\slider].dim == ~granularIdleAlpha } });
+        ok.("...and Cloud's own as they are", [\granularMorph, \granularSize, \granularScan].every { |k| w[k][\slider].dim == 1 }
+            and: { same.(title.("Grain").stringColor, ~gt[\ink]) });
+        paint.(was);
+    });
+
     section.("the logo", {
         var g = ~guiLogoGeometry.(), wasL = ~looper, wasP = ~guiLoopPhase, near = { |a, b| (a - b).abs < 1e-3 };
         ok.("the top bar's first tile holds the Möbius loop", ~guiLogo.notNil and: { ~guiLogo.isClosed.not }

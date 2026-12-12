@@ -311,4 +311,27 @@ l.applyGranularPreset(l.granularPresetData("x").put(\engine, "Cloud"));
 ~tEq.("applying a Cloud preset sets the engine back", l.granularEngine, 0);
 }.value;
 
+// ---- what each engine leaves alone (LooperGrains.idleKeys) ------------------------
+// The Grains pane fades them. A control is idle on an engine exactly when
+// that engine's synth has no input for it: checked against the two graphs,
+// so a control one of them gains or loses shows here.
+{
+var cloud = LooperSynthDefs.granularGraph.def.argNames, clock = LooperSynthDefs.grainClockGraph.def.argNames;
+// Every control the pane shows, and the synth input it sets (the pulsars'
+// Ramp and its loops run Rate, \pulsar).
+var inputs = LooperGrains.presetFields.collect { |f| [f[1], if(f[0] == \spray) { \sprayMs } { f[0] }] }
+    ++ [[\granularGroups, \groups], [\granularReads, \reads], [\granularEnv, \envbuf],
+        [\granularFollowChords, \follow], [\pulsarRamp, \pulsar], [\pulsarLoops, \pulsar]];
+var idleOn = { |names| inputs.reject { |kv| names.includes(kv[1]) }.collect(_[0]).asSet };
+~tEq.("Cloud leaves alone just the controls its graph has no input for",
+    LooperGrains.idleKeys(0).asSet, idleOn.(cloud));
+~tEq.("the Clock leaves alone just the controls its graph has no input for",
+    LooperGrains.idleKeys(1).asSet, idleOn.(clock));
+~tEq.("...the Clock: Morph, Size, Density, Size random and Scan",
+    LooperGrains.idleKeys(1).copy.sort, [\granularDensity, \granularMorph, \granularScan, \granularSize, \granularSizeRand]);
+~tAssert.("Level, Pitch, Detune, Position, Spray, the window and Chords are both engines'",
+    [\granularAmp, \granularPitch, \granularDetune, \granularPosition, \granularSpray, \granularEnv, \granularFollowChords]
+        .every { |k| LooperGrains.idleKeys(0).includes(k).not and: { LooperGrains.idleKeys(1).includes(k).not } });
+}.value;
+
 ~tReport.();
