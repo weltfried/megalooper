@@ -154,7 +154,6 @@ s.boot;
 // the launcher's status line, instead of leaving it on "Booting…".
 s.waitForBoot {
     ~bootStep.("the server", {
-        s.meter;
         ~checkSampleRate.();
         // The buffer it runs at, for the boot line and the top bar's rig block.
         ~audioBuffer = ~audioBufferRunning.(s);
