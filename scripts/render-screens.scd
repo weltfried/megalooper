@@ -135,15 +135,60 @@ m.instVarPut(\drums, d);
 
 Routine {
     var wait = { |s = 0.6| s.wait };
+    // ---- A still window: nothing left to paint when it is grabbed -----------
+    // A grab paints the window from inside the language: a view still marked
+    // for repainting asks the language to paint it, the language is waiting on
+    // the grab, and the grab never returns (2026-12-13, the 1.21 shots: hung at
+    // the first, with the waveform under the grid on a busy machine). As
+    // render-set.scd does: the window's timers retired (they only move what
+    // the render holds still), the count and the grid put where the render's
+    // phase says, as the position poll did, then a fence: the Möbius logo
+    // marked last, the grab only once it has painted. Qt paints a window's
+    // marked views in one pass, so by then all of them have. Twice, for what
+    // the first pass puts off (the waveform's picture, ~statusWaveImageFor).
+    // Retired are the timers that repaint whatever happened (the shell's
+    // poll, logo, count and CPU tile; the effects' status; map mode's bar;
+    // the MIDI sweep). The drums', the synth's, the analysis' and the MIDI
+    // monitor's repaint only what changed, and nothing does here: they stay,
+    // and fill their views when shown, as on the rig (the Analysis page's
+    // last strength).
+    var painted = false, fence;
+    var retire = {
+        ~guiGen = ~guiGen + 1;
+        [\effectsStatusGen, \mapGen, \midiGuiSweepGen].do { |k|
+            currentEnvironment[k] = (currentEnvironment[k] ? 0) + 1;
+        };
+    };
+    var still = {
+        var waited;
+        retire.();
+        ~looper !? { |l| ~countAnchor = (phase: ~renderPhase, at: Main.elapsedTime, dur: l.loopDuration) };
+        ~countKey = nil;
+        ~countTick !? { |f| f.value };
+        if(fence.isNil) { wait.(0.3); true } {
+            2.do {
+                wait.(0.1);
+                painted = false;
+                fence.refresh;
+                waited = 0;
+                while { painted.not and: { waited < 2 } } { 0.005.wait; waited = waited + 0.005 };
+            };
+            painted
+        }
+    };
+    // A window that did not paint would hang the grab: that shot is skipped.
+    var unpainted = { |name| failed.add(name ++ ": the window did not paint"); ("  FAILED " ++ name ++ ": the window did not paint").postln };
     var grab = { |name|
         var path = pathOf.(name), img;
-        try {
-            img = Image.fromWindow(~guiWindow);
-            img.write(path, "png");
-            img.free;
-            shots.add(path);
-            ("  wrote " ++ path).postln;
-        } { |err| failed.add(name ++ ": " ++ err.errorString); ("  FAILED " ++ name ++ ": " ++ err.errorString).postln };
+        if(still.().not) { unpainted.(name) } {
+            try {
+                img = Image.fromWindow(~guiWindow);
+                img.write(path, "png");
+                img.free;
+                shots.add(path);
+                ("  wrote " ++ path).postln;
+            } { |err| failed.add(name ++ ": " ++ err.errorString); ("  FAILED " ++ name ++ ": " ++ err.errorString).postln };
+        };
     };
     var goto = { |view, page|
         ~guiSelectView.(view);
@@ -200,13 +245,15 @@ Routine {
         var img, path = pathOf.(name), w = ~guiWindow.view.bounds;
         r = Rect.fromPoints(Point((r.left - pad).max(0), (r.top - pad).max(0)),
             Point((r.right + pad).min(w.width), (r.bottom + pad).min(w.height)));
-        try {
-            img = Image.fromWindow(~guiWindow, r);
-            img.write(path, "png");
-            img.free;
-            shots.add(path);
-            ("  wrote " ++ path ++ " (" ++ r.width.round ++ " x " ++ r.height.round ++ " pt)").postln;
-        } { |err| failed.add(name ++ ": " ++ err.errorString); ("  FAILED " ++ name ++ ": " ++ err.errorString).postln };
+        if(still.().not) { unpainted.(name) } {
+            try {
+                img = Image.fromWindow(~guiWindow, r);
+                img.write(path, "png");
+                img.free;
+                shots.add(path);
+                ("  wrote " ++ path ++ " (" ++ r.width.round ++ " x " ++ r.height.round ++ " pt)").postln;
+            } { |err| failed.add(name ++ ": " ++ err.errorString); ("  FAILED " ++ name ++ ": " ++ err.errorString).postln };
+        };
     };
     var part = { |view, name, pad = 0|
         var r;
@@ -265,6 +312,10 @@ Routine {
                 }
             };
             walk.(view);
+            // A window of its own, painted in the wait above: only the
+            // timers could mark it again.
+            retire.();
+            wait.(0.1);
             img = Image.fromWindow(w, Rect(0, 0, right + 24, bottom + 24));
             img.write(path, "png");
             img.free;
@@ -285,6 +336,9 @@ Routine {
         ~guiThemeName = theme;
         ~buildGuiWindow.(false);
         wait.();
+        // The fence (still): the logo says when it has painted.
+        fence = ~guiLogo;
+        fence !? { |v| var draw = v.drawFunc; v.drawFunc = { |view| painted = true; draw.value(view) } };
         ~guiWindow.alpha_(0).visible_(true);
         ~guiWindow.bounds = Rect(0, 0, 1440, 900);
         wait.(1);
