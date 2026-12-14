@@ -163,6 +163,13 @@ Looper {
     // next boundary as a reverse is.
     var <noteLength = 0, <noteShape = \gate;
     var <notesBackwards = false, <notesBackwardsArmed = false, <notesBackwardsAt, notesBackSentAt;
+    // Beat Shift (roadmap item 21, 3; docs/dev/beat-shift.md): the loop's
+    // audio moved by whole beats against its bar lines, armed for the next
+    // boundary. `beatShift` the beats armed (+ later, - earlier; 0 none),
+    // `beatShiftAt` where it lands, `beatShiftSent` the rotated loop is on
+    // its way to the engine (no taking it back), `beatShiftPrep` what was
+    // sent.
+    var <beatShift = 0, <beatShiftAt, beatShiftSent = false, beatShiftPrep;
     // ---- Breaks -------------------------------------------------------------
     // Drop the looper out so the room can play into the hole, then come back ON
     // A LOOP DOWNBEAT. This MUTES and never stops: stopPlayback would tear down
@@ -471,6 +478,8 @@ Looper {
             reverseArmed: [\state, [\armed], "the other direction is armed for the next boundary"],
             notesBackwards: [\state, [\backwards], "each note plays backwards in its own slot"],
             notesBackwardsArmed: [\state, [\armed], "the notes' other direction is armed for the next boundary"],
+            beatShiftArmed: [\state, [\beats], "the loop's audio is to move this many beats against its bar lines at the next boundary (+ later, - earlier; 0 none)"],
+            beatShift: [\event, [\beats], "the loop's audio moved this many beats against its bar lines (+ later, - earlier)"],
             noteLength: [\state, [\length], "how short the loop's notes are, 0 (as played) .. 1 (shortest)"],
             noteShape: [\state, [\shape], "how a shortened note ends: \\gate or \\decay"],
             slices: [\state, [\count], "the loop cut into this many slices a pass, at its notes (0: none yet)"],
@@ -841,6 +850,7 @@ Looper {
             if(reverseArmed) { list.add((what: if(reverseFlag) { \forward } { \reverse }, at: reverseAt)) };
             if(notesBackwardsArmed) { list.add((what: if(notesBackwards) { \notesForwards } { \notesBackwards },
                 at: notesBackwardsAt)) };
+            if(beatShift != 0) { list.add((what: \beatShift, at: beatShiftAt)) };
             rollPart !? { |p| p.at !? { |t| list.add((what: if(p.state == \landing) { \rollLands } { \roll }, at: t)) } };
         };
         ^list.asArray
@@ -1057,6 +1067,7 @@ Looper {
         this.prResetHalfTime;
         this.prResetReverse;
         this.prResetNotesBackwards;
+        this.prResetBeatShift;
         // A new engine starts with no roll; the drums' rollers stop theirs.
         rollPart !? { |p| p.cut(false) };
         engineSynth = Synth(defName, [
@@ -1813,6 +1824,8 @@ Looper {
             ^this.prRefused(\recordNextLoop, "this rig has no return channel to chain from")
         };
         if(loopFrames == 0) { "Next loop: no loop playing.".warn; ^this.prRefused(\recordNextLoop, "no loop playing") };
+        // Beat Shift has the next loop's scratch until it lands.
+        if(beatShift != 0) { ^this.prRefused(\recordNextLoop, "a beat shift is armed") };
         this.chainPart.arm;
     }
 
@@ -2124,6 +2137,7 @@ Looper {
         this.prResetHalfTime;
         this.prResetReverse;
         this.prResetNotesBackwards;
+        this.prResetBeatShift;
         rollPart !? { |p| p.cut(false) };
         // A detection may have a transport start queued for the next downbeat;
         // stopping the loop cancels it rather than firing into a stopped looper.
@@ -2642,6 +2656,223 @@ Looper {
     }
 
     // ===================================================================
+    // Beat Shift (roadmap item 21, 3; docs/dev/beat-shift.md)
+    // ===================================================================
+    // The loop's audio moved by whole beats against its bar lines, as if the
+    // take had begun that many beats later or earlier: a take started on a
+    // pickup gets its one where it belongs without being played again (a
+    // beat earlier), and the loop a beat against the drums is metric
+    // displacement. The bar lines stay where they are (the drums, the cutter,
+    // the count, a break's end, Live's 1): the audio moves, and every
+    // position held in the loop moves with it.
+    //
+    // A press arms a beat for the next boundary, as a reverse is armed; more
+    // presses add up, one the other way takes one back, and a whole loop of
+    // beats is none (disarmed). beatShiftLead before the boundary the loop is
+    // copied, rotated, into the next loop's scratch, and the engine is sent
+    // to read it from just before the boundary, with the slice table rotated
+    // in the same bundle (the scratch's last frames are what comes just before
+    // its first, so the switch is the shift's one cut, on the boundary). From
+    // then on nothing takes it back, and what would write the loop waits. On
+    // the boundary the scratch is the loop, the old loop is what Undo brings
+    // back (no copy: its buffer is the undo buffer now), and the old undo
+    // buffer is the next scratch.
+    *beatShiftLead { ^0.3 }
+
+    shiftBeatEarlier { ^this.shiftBeat(-1) }
+    shiftBeatLater { ^this.shiftBeat(1) }
+
+    shiftBeat { |beats = 1|
+        var now = SystemClock.seconds, total, net, at;
+        if(beatShiftSent) { ^this.prRefused(\beatShift, "the beat shift lands now") };
+        this.prRefusal(\beatShift) !? { |why| ^this.prRefused(\beatShift, why) };
+        total = this.prShiftBeatFrames[1];
+        net = beatShift + beats.asInteger;
+        // A whole loop of beats, either way, is no shift.
+        net = net.sign * (net.abs % total);
+        if(net == 0) { ^this.prBeatShiftArm(0, nil) };
+        at = beatShiftAt ?? { this.prBeatShiftBoundary(now) };
+        this.prBeatShiftArm(net, at);
+    }
+
+    // The boundary a shift armed now lands on: the next, unless it comes
+    // too soon to send the loop before it.
+    prBeatShiftBoundary { |now|
+        var at = this.prNextBoundaryAt(now);
+        if((at - now) < (Looper.beatShiftLead + Looper.halfTimeMargin)) { at = at + this.wallPeriod };
+        ^at
+    }
+
+    // [a beat in frames, the beats in a loop] under the reading in force, or
+    // nil with no reading.
+    prShiftBeatFrames {
+        var r = lastResult, beat, total;
+        if(r.isNil or: { r[\tau].isNil } or: { loopFrames <= 0 }) { ^nil };
+        beat = r[\tau] * (r[\sub] ? 1);
+        if(beat <= 0) { ^nil };
+        total = (this.loopDuration / beat).round.asInteger;
+        if(total < 2) { ^nil };
+        ^[loopFrames / total, total]
+    }
+
+    // Armed (`net` beats, landing at `at`), with a routine waiting for it, or
+    // not (net 0).
+    prBeatShiftArm { |net, at|
+        this.timeline.cancel(\beatShift);
+        beatShift = net;
+        beatShiftAt = if(net != 0) { at };
+        beatShiftSent = false;
+        beatShiftPrep = nil;
+        if(net != 0) {
+            this.timeline.armAt(\beatShift, at - Looper.beatShiftLead, { |token|
+                if(this.prBeatShiftSend(token)) {
+                    if(beatShiftAt > SystemClock.seconds) { (beatShiftAt - SystemClock.seconds).wait };
+                    this.prBeatShiftLands(token);
+                };
+            });
+        };
+        this.changed(\beatShiftArmed, beatShift);
+    }
+
+    // beatShiftLead before the boundary: the rotated loop into the scratch
+    // and the engine's switch to it on its way. Answers whether it went; what
+    // came since the press (an overdub, a reverse...) takes the shift back.
+    prBeatShiftSend { |token|
+        var why, bf, n, frames, scratch, table, msgs;
+        if(this.timeline.holds(\beatShift, token).not or: { beatShift == 0 }) { ^false };
+        why = this.prRefusal(\beatShift);
+        scratch = this.chainPart.scratch;
+        if(why.isNil and: { scratch.isNil }) { why = "no scratch buffer" };
+        if(why.notNil) {
+            this.prBeatShiftArm(0, nil);
+            this.prRefused(\beatShift, why ++ ": the beat shift is taken back");
+            ^false
+        };
+        bf = this.prShiftBeatFrames[0];
+        n = loopFrames;
+        // The scratch is the loop rotated: scratch[x] = loop[x - frames].
+        frames = (beatShift * bf).round.asInteger.mod(n);
+        if(frames == 0) { this.prBeatShiftArm(0, nil); ^false };
+        // (buf, dstStartAt, srcStartAt, frames: copyData's numSamples counts frames)
+        buffer.copyData(scratch, frames, startFrame, n - frames);
+        buffer.copyData(scratch, 0, startFrame + n - frames, frames);
+        msgs = [engineSynth.setMsg(\bufnum, scratch.bufnum, \startFrame, 0)];
+        table = this.slicesPart.rotatedTableMsg(frames);
+        table !? { |m| msgs = msgs.add(m) };
+        // Where the engine wraps: the grid's boundary, as late as the loop
+        // runs behind it (the drift estimate, LoopDrift: 0 with no probes).
+        // A little before, so the engine reads the scratch's end (the audio
+        // just before its first frame) as it comes to the seam: a set lands
+        // on the start of its block, so never after it (measured offline,
+        // 2026-12-13: 128 frames before the boundary, then the rotated loop
+        // to the sample).
+        server.sendBundle(((beatShiftAt + (this.timeline.drift.dHat ? 0)) - 0.0015 - thisThread.seconds).max(0), *msgs);
+        beatShiftSent = true;
+        beatShiftPrep = (engine: engineSynth, scratch: scratch, frames: frames, n: n, beats: beatShift);
+        ^true
+    }
+
+    // On the boundary: the scratch is the loop, and what is held at its
+    // positions moves with it.
+    prBeatShiftLands { |token|
+        var p = beatShiftPrep, old, secs;
+        if(this.timeline.holds(\beatShift, token).not or: { p.isNil }) { ^this };
+        beatShift = 0;
+        beatShiftAt = nil;
+        beatShiftSent = false;
+        beatShiftPrep = nil;
+        // A stop or a new engine since: the switch went to an engine that is
+        // gone, and the loop is as it was.
+        if((engineSynth !== p[\engine]) or: { loopFrames != p[\n] }) { ^this.changed(\beatShiftArmed, 0) };
+        secs = p[\frames] / (server.sampleRate ? 48000);
+        undoState = this.prUndoState.put(\onsets, (onsets ? []).asArray.copy).put(\pitchSamples, (pitchSamples ? []).asArray.copy);
+        old = buffer;
+        buffer = p[\scratch];
+        this.chainPart.scratch = undoBuffer;
+        undoBuffer = old;
+        startFrame = 0;
+        this.prRotatePositions(secs);
+        this.onsetNotesPart.rotate(secs);
+        this.keyPart.rotate(secs);
+        this.slicesPart.rotate(p[\frames]);
+        this.wavePart.rotate(p[\frames], p[\n]);
+        rollPart !? { |r| r.cut };
+        chordRoutine !? { this.startChordRoutine(lastResult) };
+        this.prGranularFollow;
+        this.startOnsetNotes;
+        // The cutter's copy of the loop is on disk: written again, it comes
+        // in on the next boundary (enableBBCut waits for it).
+        if(this.bbcut and: { this.bbcutEnabling.not }) { this.enableBBCut };
+        this.changed(\beatShiftArmed, 0);
+        this.changed(\beatShift, p[\beats]);
+        this.prLogEvent(\beatShift, (beats: p[\beats], frames: p[\frames], loopDur: this.loopDuration));
+        ("Beat shift: the loop " ++ p[\beats].abs ++ " beat" ++ (if(p[\beats].abs > 1) { "s " } { " " })
+            ++ (if(p[\beats] > 0) { "later" } { "earlier" }) ++ " against its bar lines.").postln;
+    }
+
+    // Every position the analysis holds in the loop, `secs` later (round
+    // the loop): the readings' chords and downbeat, the take's onsets and
+    // pitches, a reading on its way.
+    prRotatePositions { |secs|
+        var dur = this.loopDuration;
+        lastResult !? { |r| this.prSetResult(Looper.rotateResult(r, secs, dur)) };
+        analysedResult = analysedResult !? { |r| Looper.rotateResult(r, secs, dur) };
+        pendingReading !? { |pr| pr[\result] = pr[\result] !? { |r| Looper.rotateResult(r, secs, dur) } };
+        landingFrom = landingFrom !? { |r| Looper.rotateResult(r, secs, dur) };
+        // Lists, as the responders add to them; what lay past the loop's end
+        // (a take snapped to whole bars) is outside it, and goes.
+        onsets = onsets !? { |o| List.newFrom(Looper.rotatePairs(Looper.withinLoop(o, dur), secs, dur)) };
+        pitchSamples = pitchSamples !? { |o| List.newFrom(Looper.rotatePairs(Looper.withinLoop(o, dur), secs, dur)) };
+    }
+
+    // The [t, ...] of `pairs` with t inside one loop.
+    *withinLoop { |pairs, dur| ^pairs.asArray.select { |p| (p[0] >= 0) and: { p[0] < dur } } }
+
+    // ---- Beat Shift's arithmetic (pure: every input an argument) -------------
+
+    // [[t, ...], ...] with every t `secs` later round `dur`, in time order.
+    *rotatePairs { |pairs, secs, dur|
+        if(pairs.isNil or: { dur.isNil } or: { dur <= 0 }) { ^pairs };
+        ^pairs.asArray.collect { |p| p.copy.put(0, (p[0] + secs).mod(dur)) }.sort { |a, b| a[0] < b[0] }
+    }
+
+    // Segments ((start:, ...), from 0, in order, each lasting to the next's
+    // start), `secs` later round `period`: the one the seam now falls in
+    // also begins the loop again, at 0.
+    *rotateSegments { |segs, secs, period, key = \start|
+        var out;
+        if(segs.isNil or: { segs.isEmpty } or: { period.isNil } or: { period <= 0 }) { ^segs };
+        out = segs.asArray.collect { |s| s.copy.put(key, (s[key] + secs).mod(period)) }.sort { |a, b| a[key] < b[key] };
+        if(out.first[key] > 1e-9) { out = [out.last.copy.put(key, 0)] ++ out };
+        ^out
+    }
+
+    // A reading with its positions in the loop `secs` later: the chords
+    // (round the length they were found in, chordPeriod) and the downbeat
+    // an overdub set. A copy; nothing else in it is a position.
+    *rotateResult { |result, secs, dur|
+        var r;
+        if(result.isNil) { ^nil };
+        r = result.copy;
+        r[\chordSegments] !? { |s| r[\chordSegments] = this.rotateSegments(s, secs, r[\chordPeriod] ? dur) };
+        r[\downbeatPhase] !? { |d| r[\downbeatPhase] = (d + secs).mod(dur) };
+        r[\candidates] !? { |c| r[\candidates] = c.collect { |x| this.rotateResult(x, secs, dur) } };
+        ^r
+    }
+
+    // No shift armed (a new engine, a stop, a multiply or an undo: the
+    // boundary it was armed for is gone).
+    prResetBeatShift {
+        var was = beatShift != 0;
+        this.timeline.cancel(\beatShift);
+        beatShift = 0;
+        beatShiftAt = nil;
+        beatShiftSent = false;
+        beatShiftPrep = nil;
+        if(was) { this.changed(\beatShiftArmed, 0) };
+    }
+
+    // ===================================================================
     // Half-time
     // ===================================================================
     // A press: off, it is armed and lands on the next boundary; armed, the
@@ -2700,6 +2931,7 @@ Looper {
         ^switch(action,
             \overdub, {
                 case
+                { beatShiftSent } { "the beat shift lands now" }
                 { this.prAtHalfTime } { "half-time: end it before an overdub" }
                 { notesBackwards or: { notesBackwardsArmed } } { "notes backwards: turn them forwards before an overdub" }
                 { this.rolling } { "a roll is on: land it first" }
@@ -2708,6 +2940,7 @@ Looper {
             },
             \multiply, {
                 case
+                { beatShiftSent } { "the beat shift lands now" }
                 { this.prAtHalfTime } { "half-time: end it first" }
                 { (state == \empty) or: { state == \recording } or: { loopFrames == 0 } } { "no loop to multiply" }
                 { this.nextRecState != \idle } { "Rec next loop is on" }
@@ -2720,6 +2953,7 @@ Looper {
             },
             \roll, {
                 case
+                { beatShift != 0 } { "a beat shift is armed" }
                 { state == \overdubbing } { "end the overdub first" }
                 { this.prAtHalfTime or: { halfTime == \armed } } { "half-time: end it first" }
                 { reverseFlag or: { reverseArmed } } { "reversed: the roll plays forwards" }
@@ -2733,6 +2967,21 @@ Looper {
                 { this.bbcutEnabling } { "the cutter is starting" }
                 { dissolving or: { dissolvePos > 0 } } { "a dissolve is on" }
                 { this.rolling } { "a roll is on: land it first" }
+                { nil }
+            },
+            // Beat Shift copies the loop into the next loop's scratch and
+            // plays it from there: nothing may write the loop meanwhile, or
+            // need that scratch, or hold a moment of it (a roll).
+            \beatShift, {
+                case
+                { (state != \playing) or: { engineSynth.isNil } or: { this.loopDuration <= 0 } } {
+                    if(state == \overdubbing) { "end the overdub first" } { "a loop has to be playing" } }
+                { this.prShiftBeatFrames.isNil } { "no beat yet: the loop has no reading" }
+                { this.prAtHalfTime } { "half-time: end it first" }
+                { reverseFlag or: { reverseArmed } } { "reversed: shift it forwards" }
+                { this.rolling } { "a roll is on: land it first" }
+                { this.nextRecState != \idle } { "Rec next loop is on" }
+                { this.bbcutEnabling } { "the cutter is starting" }
                 { nil }
             },
             { nil })
@@ -3167,6 +3416,8 @@ Looper {
         };
         this.snapshotForUndo;
         rollPart !? { |p| p.cut };
+        // A shift armed for a boundary of the loop as it was: gone with it.
+        this.prResetBeatShift;
         // A reading armed for the loop as it was would land at its length, on
         // its boundary, which is mid-pass in the longer one (the gesture fuzz
         // found it, 2026-11-08): taken back, as a new take and an undo take
@@ -3263,7 +3514,11 @@ Looper {
 
     undo {
         if(this.prAtHalfTime) { ^this.prRefused(\undo, "half-time: end it first") };
+        if(beatShiftSent) { ^this.prRefused(\undo, "the beat shift lands now") };
         if(undoState.isNil) { ^this.prRefused(\undo, "nothing to undo") };
+        // A shift armed for a boundary of the loop as it is: the loop Undo
+        // brings back may have others.
+        this.prResetBeatShift;
         // The state the snapshot was taken in says what is being undone: with
         // no loop playing it was a take, otherwise an overdub, multiply or
         // chain on a take that stands (see LooperSessionRecorder:takesFrom).
@@ -3280,6 +3535,10 @@ Looper {
         this.keyPart.restoreTake(undoState);
         this.slicesPart.restoreTake(undoState);
         this.wavePart.restoreTake(undoState);
+        // A beat shift's undo keeps the take's onsets and pitches as they
+        // were placed (prBeatShiftLands).
+        undoState[\onsets] !? { |o| onsets = List.newFrom(o) };
+        undoState[\pitchSamples] !? { |o| pitchSamples = List.newFrom(o) };
         if(undoState.state == \empty) {
             this.stopPlayback;
             this.prSetState(\empty);
@@ -3303,7 +3562,14 @@ Looper {
     // what a copy of no loop holds, rather than copied mid-take.
     snapshotForUndo { |audio = true|
         if(audio) { buffer.copyData(undoBuffer) } { undoBuffer.zero };
-        undoState = (
+        undoState = this.prUndoState;
+    }
+
+    // What Undo brings back besides the audio: the loop's place, its
+    // analysis and the parts' state for it. Beat Shift takes it with no copy
+    // (its old buffer becomes the undo buffer).
+    prUndoState {
+        ^(
             startFrame: startFrame,
             loopFrames: loopFrames,
             lastResult: lastResult,

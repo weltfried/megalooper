@@ -154,6 +154,18 @@ LooperOnsetNotes {
         looper.changed(\onsetNotePattern, onsetNotePattern.size);
     }
 
+    // Beat Shift (Looper.prBeatShiftLands): every hit `secs` later round the
+    // pattern, each with its own draw, so the same hits sound.
+    rotate { |secs|
+        var dur = onsetNotePatternDur, moved;
+        if(onsetNotePattern.isNil or: { dur.isNil } or: { dur <= 0 }) { ^this };
+        moved = onsetNotePattern.collect { |p, i| [(p[0] + secs).mod(dur), p[1], onsetNoteRolls !? { |r| r[i] }] }
+            .sort { |a, b| a[0] < b[0] };
+        onsetNotePattern = moved.collect { |p| [p[0], p[1]] };
+        onsetNoteRolls = onsetNoteRolls !? { moved.collect { |p| p[2] } };
+        looper.changed(\onsetNotePattern, onsetNotePattern.size);
+    }
+
     // Does hit `i` sound at the current chance? One place, because the replay
     // routine and the readout must never disagree about which hits play.
     //

@@ -266,6 +266,43 @@ LooperKey {
                 sc[\key][\name]] } })
     }
 
+    // ---- Beat Shift (Looper.prBeatShiftLands) -------------------------------------
+    // The loop's audio `secs` later against its bar lines, which stay (the
+    // grid's starts): the first note with it, and each section onto the bar
+    // line nearest where it went, as a section begins on a bar line
+    // (LoopKey.sectionsOf). Two on one bar line: the later holds it. With no
+    // section on bar 1 any more, the one that runs round the seam begins the
+    // loop too. The evidence is kept as it is.
+    rotate { |secs|
+        var period, starts, n, out, k;
+        grid !? { |g| grid = g.copy.put(\first, ((g[\first] ? 0) + secs).mod(g[\period])) };
+        if(key.isNil or: { key[\sections].isNil } or: { grid.isNil }) { ^this };
+        period = key[\period] ? grid[\period];
+        starts = grid[\starts];
+        n = starts.size;
+        if(period.isNil or: { period <= 0 } or: { n < 1 }) { ^this };
+        out = key[\sections].collect { |sc|
+            var i = this.class.nearestBar(starts, (sc[\at] + secs).mod(period), period);
+            sc.copy.put(\from, i).put(\at, starts[i])
+        }.sort { |a, b| a[\from] < b[\from] };
+        out = out.inject([], { |acc, sc|
+            if(acc.notEmpty and: { acc.last[\from] == sc[\from] }) { acc.put(acc.size - 1, sc) } { acc.add(sc) } });
+        if(out.first[\from] > 0) { out = [out.last.copy.put(\from, 0).put(\at, starts[0])] ++ out };
+        out.do { |sc, i| sc.put(\to, if((i + 1) < out.size) { out[i + 1][\from] } { n }) };
+        k = key.copy.put(\sections, out);
+        key = k;
+        looper.prLogEvent(\loopKey, this.class.logFields(k, \beatShift));
+        looper.changed(\loopKey, k);
+    }
+
+    // The bar of `starts` (seconds in a loop of `period`) nearest t, round
+    // the seam.
+    *nearestBar { |starts, t, period|
+        var best = 0, bestD = inf;
+        starts.do { |s, i| var d = (s - t).abs; d = d.min(period - d); if(d < bestD) { best = i; bestD = d } };
+        ^best
+    }
+
     // ---- The loop gone, an undo -------------------------------------------------
 
     clear {

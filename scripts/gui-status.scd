@@ -579,6 +579,7 @@
     forward: (cap: "FORWARD IN", word: "FWD", fill: \loop),
     notesBackwards: (cap: "NOTES BACKWARDS IN", word: "NOTES", fill: \loop),
     notesForwards: (cap: "NOTES FORWARDS IN", word: "NOTES", fill: \loop),
+    beatShift: (cap: "BEAT SHIFT IN", word: "SHIFT", fill: \loop),
     roll: (cap: "ROLL IN", word: "ROLL", fill: \loop),
     rollLands: (cap: "LOOP BACK IN", word: "BACK", fill: \loop)
 );

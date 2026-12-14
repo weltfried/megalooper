@@ -189,6 +189,13 @@
         get: { ~looper !? { |l| l.notesBackwards != l.notesBackwardsArmed } },
         set: { |v| ~looper !? { |l| if((v == true) != (l.notesBackwards != l.notesBackwardsArmed)) { l.toggleNotesBackwards } } },
         available: looper));
+    // Beat Shift (roadmap item 21, 3; docs/dev/beat-shift.md): the loop's
+    // audio a beat earlier or later against its bar lines, armed for the
+    // next boundary; presses add up, one the other way takes one back.
+    add.('looper.shiftEarlier', "Beat shift: earlier", "Perform", \trigger, (group: "Loop",
+        fire: { ~looper.shiftBeatEarlier }, available: looper));
+    add.('looper.shiftLater', "Beat shift: later", "Perform", \trigger, (group: "Loop",
+        fire: { ~looper.shiftBeatLater }, available: looper));
     // A roll that halves (idea 7): the drums roll with the loop, lit (on by
     // default).
     add.('looper.rollDrums', "Roll: drums too", "Perform", \toggle, (group: "Loop",
@@ -1048,7 +1055,8 @@
     [$r, 'looper.trigger'], [$s, 'looper.stop'], [$m, 'looper.multiply'], [$u, 'looper.undo'],
     [$v, 'looper.reverse'], [$l, 'looper.halfTime'], [$o, 'looper.notesBackwards'], [$g, 'looper.granular'], [$b, 'looper.bbcut'],
     [$k, 'looper.break'], [$d, 'looper.dissolve'], [$c, 'looper.clear'],
-    [$n, 'looper.recordNextLoop'], [$a, 'looper.nextReading']
+    [$n, 'looper.recordNextLoop'], [$a, 'looper.nextReading'],
+    [$q, 'looper.shiftEarlier'], [$w, 'looper.shiftLater']
 ];
 // The control a key presses, or nil.
 ~controlKeyTarget = { |char| (~controlKeys.detect { |k| k[0] == char }) !? { |k| k[1] } };

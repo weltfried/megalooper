@@ -77,6 +77,19 @@ LooperWave {
         ^this.foldInto(FloatArray.fill(columns, 0), data, chans, 0, total, stride).collect { |p| p.min(1) }
     }
 
+    // Beat Shift (Looper.prBeatShiftLands): the loop `frames` later round its
+    // `total`: the peaks with it, to the nearest column (a read on its way is
+    // for the loop as it was, and is dropped).
+    rotate { |frames, total|
+        var k;
+        serial = serial + 1;
+        if(peaks.isNil or: { total.isNil } or: { total <= 0 }) { ^this };
+        k = (frames / total * peaks.size).round.asInteger;
+        // (an Array's rotate: a FloatArray has none, and its asArray is itself)
+        peaks = FloatArray.newFrom(Array.newFrom(peaks).rotate(k));
+        this.prSay;
+    }
+
     // ---- Reading ------------------------------------------------------------------
 
     // The loop's peaks, read from its audio as it is now, `delay` seconds

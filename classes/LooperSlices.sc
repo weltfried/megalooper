@@ -148,6 +148,36 @@ LooperSlices {
         looper.changed(\slices, this.count);
     }
 
+    // ---- Beat Shift (Looper.prBeatShiftSend, prBeatShiftLands) -----------------
+
+    // Every start of the loop as it is, `frames` later round it, in order.
+    rotatedStarts { |frames|
+        var all = this.prAllStarts, n = looper.loopFrames;
+        if(all.isNil or: { n <= 0 }) { ^nil };
+        ^all.collect { |f| (f + frames).mod(n) }.asArray.sort
+    }
+
+    // The table the engine reads once the loop is `frames` later, as the
+    // b_setn that writes it (sent in the switch's bundle), or nil.
+    rotatedTableMsg { |frames|
+        var rot = this.rotatedStarts(frames), padded;
+        if(rot.isNil or: { rot.isEmpty } or: { tableBuf.isNil }) { ^nil };
+        padded = LoopSlices.padded(LoopSlices.table(rot, looper.loopFrames));
+        ^padded !? { |p| [\b_setn, tableBuf.bufnum, 0, LoopSlices.maxSlices + 4] ++ p }
+    }
+
+    // The loop is `frames` later: its slices with it (the audio is the same,
+    // so nothing is searched again; a search on its way is for the loop as it
+    // was, and is dropped).
+    rotate { |frames|
+        var rot = this.rotatedStarts(frames);
+        serial = serial + 1;
+        if(rot.isNil) { ^this };
+        starts = rot;
+        period = looper.loopFrames;
+        this.sync;
+    }
+
     // The reading changed: its beat to the engine.
     follow {
         looper.prEngineMsg(\tauFrames, this.tauFrames) !? { |m| looper.server.sendMsg(*m) };

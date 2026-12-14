@@ -66,7 +66,7 @@ check.("Looper", Looper.notifications, saidIn.(["Looper.sc"] ++ looperParts.coll
 // the Clock reads (where the loop plays, Repeat, Shuffle) and its accent.
 // 90 since 2026-12-04: a take that reached the longest the buffer holds.
 // 91 since 2026-12-11: the loop's waveform for the bar grid.
-~tEq.("the Looper lists 91 notifications", Looper.notifications.size, 91);
+~tEq.("the Looper lists 93 notifications", Looper.notifications.size, 93);
 // MegaSA's parts likewise (step 9).
 saParts = ["MegaSAMixer", "MegaSAStateJobs", "MegaSAGraph"];
 check.("MegaSA", MegaSA.notifications, saidIn.(["MegaSA.sc"] ++ saParts.collect { |n| n ++ ".sc" }));

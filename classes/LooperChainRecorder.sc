@@ -43,6 +43,12 @@ LooperChainRecorder {
     // The scratch, as long as the Looper's own loop buffer (its init).
     allocBuffer { |server, frames| nextBuffer = Buffer.alloc(server, frames, 2) }
 
+    // The scratch, lent while no next loop is armed or recorded: Beat Shift
+    // rotates the loop into it (Looper.prBeatShiftSend) and, landed, gives
+    // back the old undo buffer in its place.
+    scratch { ^nextBuffer }
+    scratch_ { |buf| nextBuffer = buf }
+
     // The calibrated chain-record trim in seconds, clipped to under a loop
     // either way so the shifted start cannot cross a neighbouring boundary and
     // land the recording a whole repetition out.

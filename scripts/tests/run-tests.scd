@@ -31,6 +31,7 @@ var files = [
     "test-slices.scd",
     "test-wave.scd",
     "test-notes.scd",
+    "test-beat-shift.scd",
     "test-roll.scd",
     "test-live-signals.scd",
     "test-chain-timing.scd",

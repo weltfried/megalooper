@@ -347,6 +347,24 @@
     ~feedbackLabel = ~performValue.((l !? { |lp| lp.feedback } ? 1).round(0.01).asString);
     ~performLengthBar = ~performReadBar.(\loop);
     ~performLengthLabel = ~performValue.("—");
+    // Beat Shift (roadmap item 21, 3; docs/dev/beat-shift.md): the loop's
+    // audio a beat earlier (◂) or later (▸) against its bar lines, from the
+    // next loop; lit while armed. On the Length line: Perform has no row to
+    // spare.
+    ~performShiftEarlierTile = ~midiTip.(LooperTile().cycles_(false)
+        .states_([["◂", ~gt[\ink], nil], ["◂", ~gt[\onacc], ~gt[\armed]]])
+        .border_(~gt[\line]).font_(~guiSans.(12, true)).fixedHeight_(20).fixedWidth_(28)
+        .action_({ ~controlDo.('looper.shiftEarlier', \press, nil, \gui) }),
+        'looper.shiftEarlier', "Beat shift: the loop's audio a beat earlier against its bar lines, from the next loop, "
+            "the drums where they are: a take begun on a pickup gets its one where it belongs. Again, a beat more; "
+            "▸ takes one back. Key Q.");
+    ~performShiftLaterTile = ~midiTip.(LooperTile().cycles_(false)
+        .states_([["▸", ~gt[\ink], nil], ["▸", ~gt[\onacc], ~gt[\armed]]])
+        .border_(~gt[\line]).font_(~guiSans.(12, true)).fixedHeight_(20).fixedWidth_(28)
+        .action_({ ~controlDo.('looper.shiftLater', \press, nil, \gui) }),
+        'looper.shiftLater', "Beat shift: the loop's audio a beat later against its bar lines, from the next loop, "
+            "the drums where they are. Again, a beat more; ◂ takes one back. Key W.");
+    // Too small for a footswitch's words (as Gate and Drums are): the tips say the keys.
     ~performMultiplyTile = ~midiTip.(LooperTile().states_([["× 2  Multiply", ~gt[\ink], nil]]).cycles_(false)
         .border_(~gt[\line]).font_(~guiSans.(14, true)).fixedHeight_(32).minWidth_(60)
         .action_({ ~controlDo.('looper.multiply', \press, nil, \gui) }),
@@ -403,7 +421,11 @@
         toggle: ~performLoopToggle,
         rows: [
             ~performParam.("Feedback", ~feedbackLabel, ~feedbackSlider),
-            ~performParam.("Length", ~performLengthLabel, ~performLengthBar),
+            VLayout(
+                HLayout(~guiLabel.("Length", 14), nil, ~performShiftEarlierTile, ~performShiftLaterTile,
+                    ~performLengthLabel).margins_(0).spacing_(6),
+                ~performLengthBar
+            ).spacing_(5).margins_(0),
             VLayout(
                 HLayout(~guiLabel.("Staccato", 14), nil, ~staccatoShapeTile, ~staccatoLabel).margins_(0).spacing_(6),
                 ~staccatoSlider
@@ -763,6 +785,8 @@
         ~performNotesTile !? { |t| if(t.isClosed.not) {
             t.value_(case { l.notesBackwardsArmed } { if(l.notesBackwards) { 3 } { 1 } } { l.notesBackwards } { 2 } { 0 });
         } };
+        ~performShiftEarlierTile !? { |t| if(t.isClosed.not) { t.value_(if(l.beatShift < 0) { 1 } { 0 }) } };
+        ~performShiftLaterTile !? { |t| if(t.isClosed.not) { t.value_(if(l.beatShift > 0) { 1 } { 0 }) } };
         // Staccato works on the slices: dim until a take has them.
         ~staccatoSlider !? { |b| if(b.isClosed.not) { b.dim_(if(has and: { l.sliceCount > 0 }) { 1 } { 0.3 }) } };
         ~staccatoShapeTile !? { |t| if(t.isClosed.not) { t.value_(if(l.noteShape == \decay) { 1 } { 0 }) } };
@@ -1121,6 +1145,7 @@
             ~breakLoopsField !? { |f| if(f.isClosed.not) { f.value = val } }; counting.() },
         reverse: loop, reverseArmed: loop, halfTime: loop,
         notesBackwards: loop, notesBackwardsArmed: loop, noteShape: loop, slices: loop,
+        beatShiftArmed: loop, beatShift: loop,
         rollDrums: loop, rolling: loop,
         // The pedal sweeps it: at most every 50 ms.
         roll: { |looper, what, val| ~wireBar.(~rollSlider, nil, val, nil); ~guiSoon.(\performLoop, loop) },

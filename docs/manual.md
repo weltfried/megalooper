@@ -159,6 +159,8 @@ opens on the Perform view (see [GUI](#gui)).
 | `V` | Reverse: the loop backwards from the next loop; again before then takes it back |
 | `L` | Half-time: the loop at half speed from the next loop; again ends it with the pass |
 | `O` | Notes backwards: each note backwards in its place from the next loop; again before then takes it back |
+| `Q` | Beat shift: the loop a beat earlier against its bar lines from the next loop; `W` takes one back |
+| `W` | Beat shift: the loop a beat later against its bar lines from the next loop; `Q` takes one back |
 | `G` | Grains on and off                                                 |
 | `B` | Cutter on and off                                                 |
 | `K` | Break: silence until a loop downbeat                              |
@@ -518,6 +520,38 @@ they were, and the drums with them.
 - **With no loop playing** it switches at once: the tile says
   `EMPTY · REVERSE`, and the next take plays backwards. Stop, clear and a
   multiply drop a reverse that is armed.
+
+### Beat shift
+
+A take that began on a pickup puts the drums' one on the pickup. **Beat
+shift** moves the loop's audio by a beat against its bar lines, so the one
+lands where you play it, without recording the take again. The bar lines
+stay where they are: the drums, the count, the cutter, a break's end and
+Live's 1 do not move, the loop does. Played the other way, the loop an
+eighth against the drums is metric displacement.
+
+- **The tiles.** `◂` and `▸` on the Length line of the Loop column (keys `Q`
+  and `W`, or switches mapped to `looper.shiftEarlier` and
+  `looper.shiftLater`). `◂` moves the loop a beat earlier: what you played on
+  the second beat is now on the one, and the pickup comes at the loop's end,
+  leading into it. `▸` moves it a beat later.
+- **Armed.** The tile lights until the next loop boundary, and the count
+  counts in to it (`BEAT SHIFT IN`). More presses add beats; a press the
+  other way takes one back. A press within about a third of a second of the
+  boundary goes to the boundary after; once the shifted loop is on its way to
+  the engine nothing takes it back, and an overdub, a multiply and Undo wait
+  for it.
+- **A beat** is the reading's: an eighth in 7/8 or 5/8, a quarter in 4/4.
+  With no reading there is none to move by.
+- **Everything moves with the audio**: the onset notes, the loop's notes
+  (Staccato, Notes backwards), the waveform under the bar grid, the chords
+  the grains follow and the key the synth plays in (its sections stay on bar
+  lines). A cutter that is on writes the loop again and comes in on the
+  shifted loop at the next boundary.
+- **Undo** takes it back.
+- **Not while** the loop is reversed, at half-time, rolling, or while Rec next
+  loop is on; the footer says why. Stop, a multiply and Undo drop a shift
+  that is armed.
 
 ### The loop's notes: Staccato and Notes backwards
 
