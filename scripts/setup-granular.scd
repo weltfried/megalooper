@@ -114,6 +114,15 @@
             "tiny jitter morph applies at the drone end, this survives at the\n"
             "pulsed end — it is how you loosen a locked grid without giving up\n"
             "the beat. It blurs across the loop seam on purpose."),
+    // Onset gravity (roadmap item 18; docs/dev/onset-gravity.md): Cloud's.
+    (key: \granularGravity, label: "Gravity", spec: ControlSpec(-1, 1, \lin, 0, 0),
+        round: 0.01, default: 0, bipolar: true,
+        tip: "Pulls the grains toward the notes' attacks or pushes them into the\n"
+            "sound between the notes. 0: where they would read. Up to 1: more and\n"
+            "more grains replay each note's attack, a cloud of the loop's hits.\n"
+            "Down to -1: the grains read only the notes' tails, a pad made of\n"
+            "the loop with its attacks taken out. Cloud only; it needs the loop's\n"
+            "notes, found a moment after a take."),
     // The Clock's (docs/dev/microsound.md): Cloud has no use for them.
     (key: \granularScatter, label: "Scatter", spec: ControlSpec(0, 1, \lin, 0, 0),
         round: 0.01, default: 0,

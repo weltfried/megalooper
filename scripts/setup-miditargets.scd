@@ -105,7 +105,7 @@
     var granularGroups = (granularMorph: "Blend", granularAmp: "Blend",
         granularPitch: "Pitch", granularDetune: "Pitch", granularSize: "Grain", granularDensity: "Grain",
         granularSizeRand: "Grain", granularEnv: "Grain",
-        granularPosition: "Read position", granularScan: "Read position", granularSpray: "Read position",
+        granularPosition: "Read position", granularScan: "Read position", granularSpray: "Read position", granularGravity: "Read position",
         granularScatter: "Clock", granularLength: "Clock", granularAccent: "Clock", granularDivision: "Clock", granularGroups: "Clock",
         granularEngine: "Engine", granularPulsar: "Pulsars", granularMask: "Pulsars", granularOctave: "Pulsars");
     // Megalooper SA's drums, or nil: no SA, or a MegaSA from before it had

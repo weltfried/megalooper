@@ -98,7 +98,11 @@ var baseline = (
     // grains shorter, fewer, less regular and lifted; docs/dev/microsound.md,
     // idea 1). Deliberate — at dust 0 it renders the graph before it to the
     // sample (both seeded, every random part on); nrt-grains.scd checks dust.
-    'looperGranular':        [ 9831, 464993697 ]
+    // Moved 2026-12-13 from [ 9831, 464993697 ]: onset gravity (roadmap item
+    // 18; docs/dev/onset-gravity.md), the read point toward the notes'
+    // attacks or into their tails from the engine's slice table. Deliberate —
+    // at gravity 0 it adds exactly nothing; nrt-grains.scd checks gravity.
+    'looperGranular':        [ 11904, 591860000 ]
 );
 // Defined here rather than leaning on ArrayedCollection:hash, so the
 // fingerprint is fixed by this file and cannot shift under the test.

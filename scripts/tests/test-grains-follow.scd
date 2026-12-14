@@ -132,4 +132,35 @@ warnings = List.new;
 clean = l.prValidateGranularPreset(data.copy.put(\followChords, 1), warnings);
 ~tEq.("...a value that is no switch: off, and said", [clean !? { |c| c[\followChords] }, warnings.any { |w| w.contains("followChords") }],
     [false, true]);
+
+// Onset gravity (roadmap item 18; docs/dev/onset-gravity.md): Cloud's read
+// point toward the notes' attacks or into their tails. The graph reads the
+// engine's slice table itself; nrt-grains.scd hears what it does.
+{
+    var heardG = List.new, sl;
+    SimpleController(l).put(\granularGravity, { |o, w, v| heardG.add(v) });
+    l.granularGravity = 0.6;
+    ~tEq.("gravity: to the grains, said, kept", [~tLastSet.(l, g, \gravity), heardG.asArray, l.granularGravity], [0.6, [0.6], 0.6]);
+    l.granularGravity = -3;
+    ~tEq.("...held to -1..1", [l.granularGravity, ~tLastSet.(l, g, \gravity)], [-1, -1]);
+    l.granularGravity = 0.6;
+    ~tEq.("a new grains synth starts with it", l.grainsPart.args.clump(2).detect { |kv| kv[0] == \gravity } !? { |kv| kv[1] }, 0.6);
+    sl = l.slicesPart;
+    sl.instVarPut(\tableBuf, (bufnum: 77));
+    ~tEq.("...and with the loop's notes: the engine's slice table, none in force yet",
+        l.grainsPart.args.clump(2).select { |kv| [\sliceBuf, \slicesOn].includes(kv[0]) }, [[\sliceBuf, 77], [\slicesOn, 0]]);
+    ~tPut.(l, \loopFrames, 168000);
+    sl.instVarPut(\starts, [9600, 33600, 62400]);
+    sl.instVarPut(\period, 168000);
+    sl.sync;
+    ~tEq.("the slices found: the running grains told where the notes are",
+        [~tLastSet.(l, g, \sliceBuf), ~tLastSet.(l, g, \slicesOn)], [77, 1]);
+    data = l.granularPresetData("x");
+    ~tEq.("a granular preset holds gravity", data[\gravity], 0.6);
+    l.granularGravity = 0;
+    ~tEq.("...and puts it back", [l.applyGranularPreset(data), l.granularGravity], [true, 0.6]);
+    clean = l.prValidateGranularPreset(data.copy.put(\gravity, nil), List.new);
+    ~tEq.("a preset from before it: 0, the grains where they would read", clean !? { |c| c[\gravity] }, 0);
+    ~tEq.("the Clock leaves it alone (the pane fades it there)", LooperGrains.idleKeys(1).includes(\granularGravity), true);
+}.value;
 }.value;

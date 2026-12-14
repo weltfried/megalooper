@@ -273,6 +273,12 @@ LooperSynthDefs {
     // last of these.
     *chordSlots { ^32 }
 
+    // Onset gravity's tail (granularGraph): read from this long after a
+    // note's attack (at most half the note), and a grain ends this long
+    // before the next one's.
+    *gravitySkip { ^0.06 }
+    *gravityGuard { ^0.01 }
+
     // The granular voice's graph (loadSynthDefs adds it as \looperGranular), a
     // class method as engineGraph is, so a render can build it with no
     // Looper (scripts/sa/nrt-grains.scd).
@@ -286,7 +292,7 @@ LooperSynthDefs {
              tau=0.5, morph=0, amp=0.3, out=0,
              pitch=0, detune=0, size=1, density=1,
              sizeRand=0.1, position=0, scan=0, sprayMs=0,
-             envbuf= -1, phaseBus=0, locked=0, rate=1, follow=0, chordPeriod=0, dust=0|
+             envbuf= -1, phaseBus=0, locked=0, rate=1, follow=0, chordPeriod=0, dust=0, gravity=0|
             var bufFrames = BufFrames.kr(bufnum);
             var bufSr = BufSampleRate.kr(bufnum);
             // Warp1's pointer is normalised over the WHOLE buffer, so any
@@ -375,7 +381,56 @@ LooperSynthDefs {
             // walk the pointer off its end into the rest of the buffer. Spray is
             // added outside the wrap on purpose: blurring across the loop seam is
             // the point of it.
-            var frac = (scanPhase + Lag.kr(position, 0.1)).wrap(0, 1);
+            var frac0 = (scanPhase + Lag.kr(position, 0.1)).wrap(0, 1);
+            // Onset gravity (roadmap item 18; docs/dev/onset-gravity.md): the
+            // read point pulled toward the attack of the note it falls in, or
+            // pushed into that note's tail. The notes are the engine's slice
+            // table (\sliceBuf, LoopSlices.table: table[j] <= p < table[j + 1],
+            // loop frames, the attacks as searched); with none yet (\slicesOn
+            // 0) or at 0 the read point is where it was, sample for sample.
+            // Warp1 starts a grain AT its pointer and reads on (measured
+            // 2026-12-13: a click 50 ms after the pointer sounds a quarter into
+            // every grain, one before it never), so toward 1 a grain starts a
+            // quarter of its window before the attack, which then falls in
+            // the window's rise; toward -1 the read point moves through the
+            // note's tail as it moved through the note, from gravitySkip after
+            // the attack to where a grain still ends gravityGuard before the
+            // next one.
+            var grav = Lag.kr(gravity.clip(-1, 1), 0.1) * \slicesOn.kr(0);
+            var gTable = \sliceBuf.kr(0);
+            var winF = windowSize * bufSr;
+            // A grain belongs to the note whose attack it reaches: the note is
+            // looked up three quarters of a window ahead of where the grain
+            // starts. At 0 an attack is heard in the grains that read up to it
+            // from the note before; with the note looked up where the grain
+            // starts, any gravity took those grains to their own note first,
+            // and toward 0.5 the attacks were heard less than at 0 (measured
+            // on a loop of clicks and sines, 2026-12-13).
+            var lead = 0.75 * winF;
+            var readF = frac0 * loopFrames;
+            var q = (readF + lead).wrap(0, loopFrames);
+            var gj = IndexInBetween.kr(gTable, q).floor;
+            var ga = Index.kr(gTable, gj), gb = Index.kr(gTable, gj + 1);
+            // Toward 1, a share of the grains, as large as gravity, reads the
+            // note's attack: each such grain starts a quarter of its window
+            // before it, so the attack falls in the window's rise; the others
+            // read where they would. Picked per grain as spray is (a step of
+            // noise at the grain rate, which Warp1 latches as a grain starts),
+            // so the attacks heard grow in step with the pedal. (Every grain
+            // drawn part of the way to the attack did not: coming from the
+            // note's body, the attack sat in the windows' weak start until 1,
+            // and the clicks of the measure stayed flat to 0.75.) Toward -1,
+            // the note's grain starts, [a - lead, b - lead), squeezed |gravity|
+            // of the way onto the tail's, [tailLo, tailHi): fewer reach an
+            // attack at every step. Written as what is added to the read
+            // point, so 0 adds exactly nothing.
+            var attackAt = ga - (0.25 * winF);
+            var tailLo = ga + (LooperSynthDefs.gravitySkip * bufSr).min((gb - ga) * 0.5);
+            var tailHi = (gb - (LooperSynthDefs.gravityGuard * bufSr) - winF).max(tailLo);
+            var u = ((q - ga) / (gb - ga).max(1)).clip(0, 1);
+            var toAttack = (LFNoise0.kr(grainRate).range(0, 1) < grav) * (attackAt - (q - lead));
+            var toTail = grav.abs * ((tailLo - (ga - lead)) + (u * ((tailHi - (gb - lead)) - (tailLo - (ga - lead)))));
+            var frac = (frac0 + (Select.kr(grav < 0, [toAttack, toTail]) / loopFrames)).wrap(0, 1);
             var pointer = startNorm + (frac * loopNorm) + jitter;
             // Following the chords (granularFollowChords, roadmap item 8): the
             // grains transposed by the interval from the chord where they read

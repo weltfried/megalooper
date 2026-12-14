@@ -29,6 +29,10 @@ LooperGrains {
     var <granularPosition = 0;     // read point within the loop region, 0..1
     var <granularScan = 0;         // EXTRA passes through the loop per loopDur
     var <granularSpray = 0;        // absolute position spray, ms
+    // Onset gravity (roadmap item 18; docs/dev/onset-gravity.md), Cloud's:
+    // -1 the grains read the notes' tails, 0 where they would, 1 a share
+    // of them each note's attack (LooperSynthDefs.granularGraph).
+    var <granularGravity = 0;
     var <granularEnv = 0;          // index into LooperGrains.envNames
     // Off: the grains play the loop as it sounds where they read (as they
     // always did). On: transposed with the take's chord changes (roadmap
@@ -81,7 +85,7 @@ LooperGrains {
     // They still set, for a switch to start from; the Grains pane fades them.
     *idleKeys { |engine|
         ^if(engine == 1) {
-            #[\granularMorph, \granularSize, \granularDensity, \granularSizeRand, \granularScan]
+            #[\granularMorph, \granularSize, \granularDensity, \granularSizeRand, \granularScan, \granularGravity]
         } {
             #[\granularDivision, \granularGroups, \granularReads, \granularOctave, \pulsarRamp, \pulsarLoops,
                 \granularScatter, \granularLength, \granularAccent, \granularPulsar, \granularMask]
@@ -234,7 +238,9 @@ LooperGrains {
             [\mask,     \granularMask,       0,     0.95, 0],
             [\octave,   \granularOctave,     1,     4,    2],
             // The accent (an older preset has none: every grain as loud)
-            [\accent,   \granularAccent,     0,     1,    0]
+            [\accent,   \granularAccent,     0,     1,    0],
+            // Onset gravity (an older preset has none: where they would read)
+            [\gravity,  \granularGravity,   -1,     1,    0]
         ]
     }
 
@@ -281,7 +287,11 @@ LooperGrains {
 
     // The loop's slices changed (LooperSlices.sync: found, moved, cleared):
     // where Repeat and Shuffle read moves with them.
-    slicesMoved { if(granularEngine == 1) { this.prSendRepeat } }
+    // Cloud's gravity reads the table itself.
+    slicesMoved {
+        granularSynth !? { |g| g.set(*this.sliceArgs) };
+        if(granularEngine == 1) { this.prSendRepeat };
+    }
 
     // The Clock's grid in the loop playing now (groupGrid).
     grid { ^LooperGrains.groupGrid(looper.lastResult, looper.loopDuration) }
@@ -607,9 +617,14 @@ LooperGrains {
             \size,     granularSize,    \density,  granularDensity,
             \sizeRand, granularSizeRand, \position, granularPosition,
             \scan,     granularScan,    \sprayMs,  granularSpray,
+            \gravity,  granularGravity,
             \envbuf,   this.envBuf
-        ]
+        ] ++ this.sliceArgs
     }
+
+    // The loop's notes as onset gravity reads them: the engine's slice table
+    // (LooperSlices.engineArgs), and whether there is one.
+    sliceArgs { ^looper.slicesPart.engineArgs.keep(4) }
 
     // Menu index 0 means Warp1's built-in Hann, which is the -1 sentinel rather
     // than a buffer. Falls back to it if the window buffers are not allocated
@@ -690,6 +705,14 @@ LooperGrains {
     granularScan_ { |val|
         granularScan = val.clip(-8, 8);
         this.prSetGranular(\scan, granularScan, \granularScan);
+    }
+
+    // Onset gravity, -1..1: toward 1 a share of the grains, as large as it,
+    // reads each note's attack; toward -1 the grains read only the notes'
+    // tails; 0 where they would. Cloud's (the Clock places its own).
+    granularGravity_ { |val|
+        granularGravity = val.clip(-1, 1);
+        this.prSetGranular(\gravity, granularGravity, \granularGravity);
     }
 
     // Absolute per-grain position randomness in ms. Unlike morph's own jitter

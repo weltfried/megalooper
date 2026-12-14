@@ -456,7 +456,7 @@
             rule.(),
             [~granularSection.("Read position",
                 "Where in the loop grains come from, and how the read point moves",
-                [\granularPosition, \granularScan, \granularSpray]), stretch: 1]
+                [\granularPosition, \granularScan, \granularSpray, \granularGravity]), stretch: 1]
         ).margins_(0).spacing_(0)).margins_(0).spacing_(0)),
         ~guiRule.(),
         View().layout_(VLayout(

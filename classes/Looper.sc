@@ -543,6 +543,7 @@ Looper {
             granularDensity: [\state, [\value], "density, a multiple of morph's"],
             granularPosition: [\state, [\value], "read position"],
             granularScan: [\state, [\value], "extra passes per loop"],
+            granularGravity: [\state, [\value], "onset gravity: -1 the notes' tails, 0 where the grains would read, 1 their attacks (Cloud)"],
             granularSpray: [\state, [\value], "read-position spray, ms"],
             granularEnv: [\state, [\index], "the grain window (LooperGrains.envNames)"],
             granularFollowChords: [\state, [\on], "the grains follow the chords"],
@@ -3301,6 +3302,7 @@ Looper {
     granularPosition { ^this.grainsPart.granularPosition }
     granularScan { ^this.grainsPart.granularScan }
     granularSpray { ^this.grainsPart.granularSpray }
+    granularGravity { ^this.grainsPart.granularGravity }
     granularEnv { ^this.grainsPart.granularEnv }
     granularFollowChords { ^this.grainsPart.granularFollowChords }
     granularEngine { ^this.grainsPart.granularEngine }
@@ -3325,6 +3327,7 @@ Looper {
     granularPosition_ { |val| this.grainsPart.granularPosition_(val) }
     granularScan_ { |val| this.grainsPart.granularScan_(val) }
     granularSpray_ { |val| this.grainsPart.granularSpray_(val) }
+    granularGravity_ { |val| this.grainsPart.granularGravity_(val) }
     granularEnv_ { |val| this.grainsPart.granularEnv_(val) }
     granularFollowChords_ { |flag| this.grainsPart.granularFollowChords_(flag) }
     granularEngine_ { |val| this.grainsPart.granularEngine_(val) }

@@ -1334,6 +1334,18 @@ without disturbing morph itself.
 Following the chords transposes by the chords' roots only: a drone frozen in A
 minor moved to a D major chord plays D minor. Pitch adds to it.
 
+### Gravity: the attacks or the tails
+
+**Gravity** (the Grains pane's Read position section, or a knob or pedal
+mapped to `looper.granularGravity`) moves where Cloud's grains read against
+the loop's notes. At 0 they read where they would. Turned up, more and more
+grains replay each note's attack, up to every grain at 1: a cloud of the
+loop's hits. Turned down, the grains read only the sound between the notes,
+from just after each attack to just before the next: a pad made of the loop
+with its attacks taken out. Every step on the pedal is more attack or more
+tail. It needs the loop's notes, found a moment after a take; on the Clock it
+fades, as the Clock places its grains itself. Presets keep it.
+
 ### The Clock
 
 The **ENGINE** tiles choose how the grains are made:

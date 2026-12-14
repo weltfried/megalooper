@@ -327,8 +327,8 @@ var idleOn = { |names| inputs.reject { |kv| names.includes(kv[1]) }.collect(_[0]
     LooperGrains.idleKeys(0).asSet, idleOn.(cloud));
 ~tEq.("the Clock leaves alone just the controls its graph has no input for",
     LooperGrains.idleKeys(1).asSet, idleOn.(clock));
-~tEq.("...the Clock: Morph, Size, Density, Size random and Scan",
-    LooperGrains.idleKeys(1).copy.sort, [\granularDensity, \granularMorph, \granularScan, \granularSize, \granularSizeRand]);
+~tEq.("...the Clock: Morph, Size, Density, Size random, Scan and Gravity",
+    LooperGrains.idleKeys(1).copy.sort, [\granularDensity, \granularGravity, \granularMorph, \granularScan, \granularSize, \granularSizeRand]);
 ~tAssert.("Level, Pitch, Detune, Position, Spray, the window and Chords are both engines'",
     [\granularAmp, \granularPitch, \granularDetune, \granularPosition, \granularSpray, \granularEnv, \granularFollowChords]
         .every { |k| LooperGrains.idleKeys(0).includes(k).not and: { LooperGrains.idleKeys(1).includes(k).not } });

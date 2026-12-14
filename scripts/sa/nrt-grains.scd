@@ -31,7 +31,11 @@
 //   ramp      dust from 0 to 1 over 7 s: the grains sound less and less of
 //             the time, every quarter less than the one before
 //
-// Two renders (scsynth -N on a far port); exits 0 if every check passed, 1
+// Then onset gravity (roadmap item 18): a loop of clicks and sines, the
+// clicks' energy by gravity, every step up more, every step down less, and
+// nothing with no notes.
+//
+// Three renders (scsynth -N on a far port); exits 0 if every check passed, 1
 // otherwise. (That dust 0 is the graph as it was, sample for sample, was shown
 // once against the graph before it, both engines seeded alike: microsound.md.)
 (
@@ -217,6 +221,69 @@ if(sf.isNil) {
             ok.("a ramp of dust: the grains sound less of the time, every quarter less (from nearly all, to under a third)",
                 (duty[0] > 0.9) and: { duty.differentiate.drop(1).every { |d| d < 0 } } and: { duty[3] < 0.3 },
                 duty.round(0.01).asString);
+        };
+    }.value;
+
+    // ---- onset gravity ---------------------------------------------------
+    // Roadmap item 18 (docs/dev/onset-gravity.md): a 2 s loop of four notes,
+    // each a 2 ms click (the attack) and a decaying 440 Hz sine (the tail),
+    // with the engine's slice table on them. Cloud at morph 0, Scan 0.5,
+    // Size 0.25; the clicks' energy (the first difference, dB) by gravity.
+    // Measured 2026-12-13: -40.2 at -1, -27.5 at -0.25, -23.0 at 0, -18.9 at
+    // 0.5, -16.6 at 1. The margins are half the steps or less.
+    "-- onset gravity".postln;
+    {
+        var gDur = 8, notes = [0.1, 0.6, 1.1, 1.6], padded, gCases, gChans, gScore, gData, gn, clicks, c;
+        gCases = [[\minus1, -1, 1], [\minusQuarter, -0.25, 1], [\zero, 0, 1], [\half, 0.5, 1], [\one, 1, 1], [\noNotes, 1, 0]];
+        gChans = gCases.size * 2;
+        thisThread.randSeed = 13;
+        sf = SoundFile.new.headerFormat_("WAV").sampleFormat_("float").numChannels_(2).sampleRate_(sr);
+        sf.openWrite(src);
+        sf.writeData(FloatArray.fill(frames * 2, { |j| var t = (j div: 2) / sr, v = 0;
+            notes.do { |n0| var dt = t - n0; if((dt >= 0) and: { dt < 0.002 }) { v = v + 1.0.rand2 };
+                if((dt >= 0.002) and: { dt < 0.48 }) { v = v + (0.3 * sin(2pi * 440 * dt) * exp(dt.neg * 3)) } }; v }));
+        sf.close;
+        padded = LoopSlices.padded(LoopSlices.table(notes.collect { |n0| (n0 * sr).round.asInteger }, frames));
+        gScore = [
+            [0.0, [\d_recv, grainsDef.asBytes]], [0.0, [\d_recv, phaseDef.asBytes]], [0.0, [\d_recv, seedDef.asBytes]],
+            [0.0, [\b_allocRead, 0, src]],
+            [0.0, [\b_alloc, 1, padded.size, 1]], [0.0, [\b_setn, 1, 0, padded.size] ++ padded],
+            [0.0, [\s_new, \nrtGrainsSeed, 8999, 0, 0, \seed, seed]],
+            [0.05, [\s_new, \nrtGrainsPhase, 9000, 0, 0, \out, phaseKr]]
+        ];
+        gCases.do { |k, i|
+            gScore = gScore.add([0.05, [\s_new, \nrtGrains, 10000 + i, 1, 0,
+                \bufnum, 0, \startFrame, 0, \loopFrames, frames, \tau, 0.5, \morph, 0, \scan, 0.5, \size, 0.25,
+                \amp, 1, \out, i * 2, \phaseBus, phaseKr, \locked, 1, \gravity, k[1], \sliceBuf, 1, \slicesOn, k[2]]]);
+        };
+        gScore = gScore ++ [[gDur - 0.05, [\n_free, 9000] ++ gCases.collect { |k, i| 10000 + i }], [gDur, [\c_set, 0, 0]]];
+        Score(gScore).writeOSCFile(osc);
+        said = ("perl -e 'alarm shift; exec @ARGV' 120 " ++ MegaSAPlugins.scsynthPath.shellQuote ++ " -u " ++ (58500 + 200.rand)
+            ++ " -m 65536 -N " ++ osc.shellQuote ++ " _ " ++ wav.shellQuote ++ " " ++ sr ++ " WAV float -o " ++ gChans
+            ++ " -i 0 2>&1").unixCmdGetStdOut;
+        sf = SoundFile.openRead(wav);
+        if(sf.isNil) { ok.("the gravity render", false, said.split($\n).reject(_.isEmpty).keep(-4).join(" | ")) } {
+            gData = FloatArray.newClear(sf.numFrames * gChans);
+            sf.readData(gData);
+            sf.close;
+            gn = sf.numFrames;
+            // The clicks' energy of a case, its left channel from 2 s on, dB.
+            clicks = { |label|
+                var ci = gCases.detectIndex { |k| k[0] == label } * 2, e = 0, prev = 0, m = 0;
+                ((2 * sr).asInteger .. (gn - 1)).do { |f| var v = gData[(f * gChans) + ci]; e = e + (v - prev).squared; prev = v; m = m + 1 };
+                ((e / m.max(1)).sqrt.max(1e-9)).ampdb
+            };
+            c = gCases.collect { |k| clicks.(k[0]) };
+            ok.("every gravity render is finite", gData.every { |v| v.isNaN.not and: { v.abs < inf } });
+            ok.("gravity 1: the attacks at least 3 dB above 0's (every grain on one)", (c[4] - c[2]) > 3,
+                (c[4] - c[2]).round(0.1).asString ++ " dB");
+            ok.("...0.5 between 0 and 1: every step up is more attack", (c[3] > (c[2] + 0.5)) and: { c[3] < (c[4] - 0.5) },
+                c.keep(5).round(0.1).asString);
+            ok.("gravity -0.25: the attacks at least 2 dB under 0's", (c[2] - c[1]) > 2, (c[2] - c[1]).round(0.1).asString ++ " dB");
+            ok.("gravity -1: the attacks at least 12 dB under 0's (the tails alone)", (c[2] - c[0]) > 12,
+                (c[2] - c[0]).round(0.1).asString ++ " dB");
+            ok.("with no notes (no slice table in force) gravity 1 reads where 0 does: within 2 dB", (c[5] - c[2]).abs < 2,
+                (c[5] - c[2]).round(0.1).asString ++ " dB");
         };
     }.value;
     [osc, wav, src].do { |f| if(File.exists(f)) { File.delete(f) } };

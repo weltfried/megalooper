@@ -574,7 +574,7 @@ if(MegaFiles.rootOverride.isNil or: { MegaFiles.rootOverride != ~tTrapRoot }) {
     nextRecState: \chainPart, nextRecStopRequested: \chainPart, nextRecReps: \chainPart, chainRecOffsetMs: \chainPart,
     granularSynth: \grainsPart, granularEnvBufs: \grainsPart, granularMorph: \grainsPart, granularAmp: \grainsPart,
     granularPitch: \grainsPart, granularDetune: \grainsPart, granularSize: \grainsPart, granularDensity: \grainsPart,
-    granularSizeRand: \grainsPart, granularPosition: \grainsPart, granularScan: \grainsPart, granularSpray: \grainsPart,
+    granularSizeRand: \grainsPart, granularPosition: \grainsPart, granularScan: \grainsPart, granularSpray: \grainsPart, granularGravity: \grainsPart,
     granularEnv: \grainsPart, granularFollowChords: \grainsPart,
     granularEngine: \grainsPart, granularDivision: \grainsPart, granularGroups: \grainsPart, granularReads: \grainsPart,
     granularAccent: \grainsPart, shuffleSeed: \grainsPart, shuffleBuf: \grainsPart,
