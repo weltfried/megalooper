@@ -11,7 +11,7 @@ MegaFiles {
     // True makes every write wait for its move (a test's: a synchronous test
     // never gives an asynchronous write the chance to finish).
     classvar <>alwaysSync = false;
-    classvar writes = 0;
+    classvar writes = 0, reads = 0;
     // A test's stand-in for the system megalooper runs on (\osx, \linux).
     classvar <>platformOverride;
 
@@ -265,6 +265,35 @@ MegaFiles {
         var result;
         this.write(path, text, check, backup, { |ok, why| result = if(ok) { nil } { why ? "it was not written" } }, true);
         ^result
+    }
+
+    // ---- the server's audio, read in the language ---------------------------
+    // `frames` frames of `buf` from frame `from` (-1: to its end), to
+    // `action` as one interleaved FloatArray (empty when the read failed).
+    // Buffer.loadToFloatArray does the same through a temporary file named
+    // for the buffer alone, so two reads of one buffer on their way at once
+    // wrote, read and deleted ONE file: after every take the loop's slices
+    // (LooperSlices) and its waveform (LooperWave) read the loop together,
+    // the slices mostly found nothing, and Staccato and Notes backwards did
+    // nothing (2026-12-11, the waveform's arrival, to 2026-12-14). Here
+    // every read has a file of its own, this process's and this read's.
+    *readBuffer { |buf, from = 0, frames = -1, action|
+        var path = PathName.tmp +/+ ("megalooper-read-" ++ thisProcess.pid ++ "-" ++ (reads = reads + 1) ++ ".aiff");
+        {
+            var file = SoundFile.new, array = FloatArray.new;
+            buf.write(path, "aiff", "float", frames, from);
+            buf.server.sync;
+            protect {
+                if(file.openRead(path)) {
+                    array = FloatArray.newClear(file.numFrames * file.numChannels);
+                    file.readData(array);
+                };
+            } {
+                file.close;
+                if(File.exists(path)) { File.delete(path) };
+            };
+            action.value(array, buf);
+        }.forkIfNeeded
     }
 
     // ---- a preset's file: its name and its folder ---------------------------

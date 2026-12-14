@@ -9,8 +9,8 @@
 //     up to a minute, so the overdub grows on screen), a multiply, the next
 //     loop swapped in. An undo brings back the peaks its snapshot had; a
 //     new take and a clear forget them.
-//   - The audio comes to the language a chunk at a time (reader: Buffer
-//     loadToFloatArray), so a five-minute loop never sits in memory whole,
+//   - The audio comes to the language a chunk at a time (reader:
+//     MegaFiles.readBuffer), so a five-minute loop never sits in memory whole,
 //     and the peaks are found in a Routine that lets the clocks run every
 //     `slice` seconds (as LooperSlices does): the drums decide their hits
 //     100 ms ahead on SystemClock. A long loop is looked at every `stride`th
@@ -39,7 +39,9 @@ LooperWave {
     *new { |looper| ^super.newCopyArgs(looper).init }
 
     init {
-        reader = { |buf, from, frames, action| buf.loadToFloatArray(from, frames, { |data| action.value(data) }) };
+        // A temporary file of its own (MegaFiles.readBuffer): the slices
+        // read the same loop at the same time.
+        reader = { |buf, from, frames, action| MegaFiles.readBuffer(buf, from, frames, { |data| action.value(data) }) };
         runner = { |fn| Routine(fn).play(SystemClock) };
         later = { |secs, fn| SystemClock.sched(secs, { fn.value; nil }) };
     }

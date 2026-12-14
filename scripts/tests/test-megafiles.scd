@@ -282,6 +282,43 @@ text = MegaFiles.readText(Looper.repoRoot +/+ "scripts" +/+ "boot.scd") ? "";
 ~tAssert.("...and carries the cutter's and the grains' old presets over to JSON after it",
     text.find("MegaFiles.adopt(from, x[0]") !? { |a| text.find("Looper.migratePresets(x[0], x[1])") !? { |m| m > a } } == true);
 
+// ---- the server's audio, read in the language --------------------------------
+// Buffer.loadToFloatArray names its temporary file for the buffer alone: the
+// loop's slices and its waveform, reading the loop at once after every take,
+// shared ONE file, and the slices' read mostly found it gone (2026-12-11 to
+// 12-14: no slices, so Staccato and Notes backwards did nothing). Measured
+// on a server of its own, the slices' read beside the waveform's chunks:
+// loadToFloatArray right 0 times in 5, readBuffer 5 in 5.
+{
+    var srv = ~tStubServer.(), buf = Buffer.alloc(srv, 1000, 2), got = List.new, writes, paths;
+    var oldPath = PathName.tmp ++ buf.hash.asString;
+    // In a Routine the read runs straight through (the stub's sync returns
+    // at once); no server wrote the file, so it answers an empty array.
+    Routine { 2.do { MegaFiles.readBuffer(buf, 10, 100, { |data| got.add(data) }) } }.next;
+    writes = srv[\msgs].select { |m| m[0] == "/b_write" };
+    paths = writes.collect { |m| m[2] };
+    ~tEq.("two reads of one buffer write two temporary files", [paths.size, paths.asSet.size], [2, 2]);
+    ~tAssert.("...neither of them loadToFloatArray's, named for the buffer", paths.includesEqual(oldPath).not, paths);
+    ~tAssert.("...this process's, in the temporary folder",
+        paths.every { |p| p.beginsWith(PathName.tmp) and: { p.contains("megalooper-read-" ++ thisProcess.pid ++ "-") } }, paths);
+    ~tEq.("...each the frames asked for, from where asked", writes.collect { |m| m[5..6] }, [[100, 10], [100, 10]]);
+    ~tEq.("...and each answers, an empty array when nothing was written", got.collect(_.size), [0, 0]);
+    ~tEq.("...and leaves no file behind", paths.count { |p| File.exists(p) }, 0);
+    // Every reader of the server's audio reads through it.
+    [
+        ["the slice search", { |b| LooperSlices(nil).reader.(b, 5, 50, { }) }],
+        ["the waveform", { |b| LooperWave(nil).reader.(b, 5, 50, { }) }],
+        ["the key", { |b| LooperKey(nil).reader.(b, 50, { }) }]
+    ].do { |r|
+        var before = srv[\msgs].size, sent;
+        Routine { r[1].(buf) }.next;
+        sent = srv[\msgs].copyToEnd(before).select { |m| m[0] == "/b_write" };
+        ~tAssert.(r[0] ++ "'s reader reads through MegaFiles.readBuffer",
+            (sent.size == 1) and: { sent[0][2].contains("megalooper-read-") }, sent);
+    };
+    buf.free;
+}.value;
+
 ~tRemoveTree.(root);
 ~tAssert.("the scratch folder is gone again", File.exists(root).not);
 }.value;

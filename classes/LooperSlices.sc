@@ -6,7 +6,7 @@
 //
 //   - Once a take's reading is in (beside the onset notes' pattern: the take,
 //     an overdub that gave the loop its meter), the loop's audio comes to the
-//     language (reader: Buffer loadToFloatArray) and LoopSlices searches each
+//     language (reader: MegaFiles.readBuffer) and LoopSlices searches each
 //     onset's real attack in a Routine that lets the clocks run every `slice`
 //     seconds: the drums decide their hits 100 ms ahead on SystemClock. A take
 //     of 30 onsets is ~0.1 s of work.
@@ -50,7 +50,9 @@ LooperSlices {
     *new { |looper| ^super.newCopyArgs(looper).init }
 
     init {
-        reader = { |buf, from, frames, action| buf.loadToFloatArray(from, frames, { |data| action.value(data) }) };
+        // A temporary file of its own (MegaFiles.readBuffer): the waveform
+        // reads the same loop at the same time.
+        reader = { |buf, from, frames, action| MegaFiles.readBuffer(buf, from, frames, { |data| action.value(data) }) };
         runner = { |fn| Routine(fn).play(SystemClock) };
     }
 

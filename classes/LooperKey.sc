@@ -9,8 +9,8 @@
 //     overdub's goes into a second, so the take's is never written over
 //     while it is read.
 //   - Once the take's reading is in (Looper.stopRecordStartPlay's deferred
-//     analysis), the audio comes to the language (reader: Buffer
-//     loadToFloatArray) and LoopKey hears it in a Routine that lets the
+//     analysis), the audio comes to the language (reader:
+//     MegaFiles.readBuffer) and LoopKey hears it in a Routine that lets the
 //     clocks run every `slice` seconds: the drums decide their hits from a
 //     SystemClock routine 100 ms ahead. A 30 s take is ~0.2 s of work.
 //   - An overdub's evidence adds to the take's (its chroma and its tuning;
@@ -63,7 +63,7 @@ LooperKey {
     *new { |looper| ^super.newCopyArgs(looper).init }
 
     init {
-        reader = { |buf, frames, action| buf.loadToFloatArray(0, frames, { |data| action.value(data) }) };
+        reader = { |buf, frames, action| MegaFiles.readBuffer(buf, 0, frames, { |data| action.value(data) }) };
         starter = { |kind, buf|
             Synth(\looperKeyCapture, [\ana, looper.analysisIn, \buf, buf.bufnum, \rate, LoopKey.rate],
                 looper.server)
