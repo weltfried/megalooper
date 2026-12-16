@@ -186,7 +186,10 @@ MegaSAFx {
     // (filterLfo), and the envelope can follow another chain (Key, as the
     // Compressor's: keySignal), the bass's picking or the drums' kick. Since
     // 2026-12-16 steps on the grid set the cutoff the two move from
-    // (filterStepped), in the loop's key if asked.
+    // (filterStepped), in the loop's key if asked, and three more types
+    // after Morph: Vowel (filterVowel), Ladder (filterLadder, with Drive)
+    // and Comb (filterComb). Like the first five, all of them run and Type
+    // picks one.
     *filter { |sig, bus|
         var grid = this.gridNow;
         var lfo = this.filterLfo(grid) * (\filterLfoAmount.kr(0.89187) * 3);
@@ -212,12 +215,86 @@ MegaSAFx {
         var hp = RHPF.ar(RHPF.ar(sig, freq, rq), freq, 1.414);
         var notch = BRF.ar(BRF.ar(sig, freq, rq), freq, rq);
         var morph = SelectX.ar(\filterMorph.kr(0.1641) * 2, [lp, bp, hp]);
-        var wet = Select.ar(\filterType.kr(4), [lp, hp, bp, notch, morph]);
+        var res = \filterRes.kr(0.307884);
+        var wet = Select.ar(\filterType.kr(4), [lp, hp, bp, notch, morph,
+            this.filterVowel(sig, freq, res), this.filterLadder(sig, freq, res), this.filterComb(sig, freq, res)]);
         // SA's own, off as in Live: brings a quiet filtered sound back
         // towards the dry level (slow followers, at most 20x).
         var makeup = ((this.follow(sig, 0.05, 0.5) / this.follow(wet, 0.05, 0.5).max(0.0001))
             .clip(1, 20)) ** \filterMakeup.kr(0);
         ^(wet * makeup).tanh * \filterOutput.kr(0).dbamp
+    }
+
+    // The Vowel type: a tenor's five formants (the classic table, as in
+    // Csound's appendix), band-passes at their frequencies, widths and
+    // levels. The cutoff picks the vowel, an octave each from 200 Hz: u, o,
+    // a, e, i, gliding between them, so the envelope opening the filter
+    // sings from u towards i and back. Res narrows the formants: 0 three
+    // times as wide as a voice's, 100 % a third, each formant turned up as
+    // it narrows so the level holds (a band's power goes with its width).
+    // Measured 2026-12-16 (types-exp): about as loud as the Low-pass.
+    *vowelTable {
+        // [frequencies, levels (dB), widths (Hz)] for u, o, a, e, i: the
+        // second formant rises through them, as brightness does.
+        ^[
+            [[350, 600, 2700, 2900, 3300], [0, -20, -17, -14, -26], [40, 60, 100, 120, 120]],
+            [[400, 800, 2600, 2800, 3000], [0, -10, -12, -12, -26], [40, 80, 100, 120, 120]],
+            [[650, 1080, 2650, 2900, 3250], [0, -6, -7, -8, -22], [80, 90, 120, 130, 140]],
+            [[400, 1700, 2600, 3200, 3580], [0, -14, -12, -14, -20], [70, 80, 100, 120, 120]],
+            [[290, 1870, 2800, 3250, 3540], [0, -15, -18, -20, -30], [40, 90, 100, 120, 120]]
+        ]
+    }
+    *vowelGain { ^6.2 }
+
+    // One vowel and the share of the way to the next, found once for the
+    // fifteen values (LinSelectX would find them for each).
+    *filterVowel { |sig, freq, res|
+        var table = this.vowelTable;
+        var at = (freq / 200).log2.clip(0, table.size - 1.001);
+        var vowel = at.floor, share = at - vowel;
+        var glide = { |values| var a = Select.kr(vowel, values); a + ((Select.kr(vowel + 1, values) - a) * share) };
+        var wide = 3 ** (1 - (res * 2));
+        ^(0 .. 4).collect { |k|
+            var f = glide.(table.collect { |v| v[0][k] });
+            var amp = glide.(table.collect { |v| v[1][k].dbamp });
+            var bw = glide.(table.collect { |v| v[2][k] }) * wide;
+            BPF.ar(sig, f, (bw / f).clip(0.005, 2)) * amp
+        }.sum * (this.vowelGain / wide.sqrt)
+    }
+
+    // The Ladder type: a model of the transistor ladder (MoogLadder, from
+    // sc3-plugins: Huovilainen's, its stages saturating as an analogue
+    // ladder's do), 24 dB, Res its resonance (up to 95 % of the model's,
+    // short of a steady whistle). A ladder's resonance thins its passband, by
+    // 1 + k for a feedback k (four times its res): that is given back, so
+    // Res rings without going quiet. Drive turns the input up into it, up to
+    // 30 dB, and the output down by 27, so more drive is fatter and dirtier
+    // rather than louder: 0 to 100 % within about 2 dB, and 3.5 dB on top
+    // to sit with the Low-pass (types-exp, 2026-12-16). 40 % by default, the
+    // peaks of a guitar's notes into its saturation.
+    *filterLadder { |sig, freq, res|
+        var drive = \filterDrive.kr(0.4);
+        var k = res * 0.95;
+        ^MoogLadder.ar(sig * (drive * 30).dbamp, freq, k) * (1 + (4 * k)) * ((drive * -27) + 3.5).dbamp
+    }
+
+    // The Comb type: a comb whose pitch is the cutoff, always on the nearest
+    // note of the loop's key in its tuning (keySnapped; with no key heard,
+    // the nearest semitone), up to 4 kHz, so the envelope and the LFO walk it
+    // through the key's notes and the steps play a tune. A note changing
+    // slides over 10 ms. Res sets how long it rings, 20 ms to 1.5 s. Its
+    // level: noise comes out up to 3 dB louder than it went in, a note on
+    // the comb's own pitch at most +9 dB however long it rings, which leaves
+    // a guitar's notes, mostly off the comb's pitches, a few dB under the
+    // Low-pass at the default Res (types-exp, 2026-12-16). A comb peaks at
+    // 0 Hz as at its pitches, so what rings there, an offset or a drift, is
+    // taken out below about 8 Hz.
+    *filterComb { |sig, freq, res|
+        var period = this.keySnapped(freq.clip(30, 4000)).reciprocal.lag(0.01);
+        var decay = 0.02 * (75 ** res);
+        var g = 0.001 ** (period / decay);
+        var norm = ((1 - g.squared).sqrt * 1.4).min(2.8 * (1 - g));
+        ^LeakDC.ar(CombC.ar(sig, 1 / 25, period, decay) * norm, 0.999)
     }
 
     // The Envelope Filter's LFO, -1..1, at control rate. Free (Sync 0): its
@@ -1189,7 +1266,8 @@ MegaSAFx {
     // value; one left out is at its default) stand, as a type's rules say:
     // the Effects editor fades them, and they still set, so a switch starts
     // from them (as the Grains pane fades what its engine does not read).
-    //   filter     Morph but with Type Morph; the envelope's Sense, Release,
+    //   filter     Morph but with Type Morph, Drive but with Type Ladder, In
+    //              key with Type Comb (always in the key); the envelope's Sense, Release,
     //              Key and Key Filter at Envelope 0; Key Filter keyed by
     //              itself; the LFO's Wave, Sync and Rate at LFO Amt 0, and
     //              Rate while Sync is not Free; with every step at 0 the
@@ -1212,6 +1290,8 @@ MegaSAFx {
             filter: { |v|
                 var still = this.filterStepNames.every { |n| v.(n) == 0 };
                 when.(v.(\filterType) != 4, [\filterMorph])
+                ++ when.(v.(\filterType) != 6, [\filterDrive])
+                ++ when.(v.(\filterType) == 7, [\filterStepKey])
                 ++ when.(v.(\filterEnvAmount) == 0, [\filterSense, \filterRelease, \filterKey, \filterKeyFilter])
                 ++ when.(v.(\filterKey) == 0, [\filterKeyFilter])
                 ++ when.(v.(\filterLfoAmount) == 0, [\filterLfoWave, \filterLfoBeats, \filterLfoHz])
@@ -1238,7 +1318,7 @@ MegaSAFx {
     *prSections {
         ^(
             filter: [
-                ["Filter", [\filterType, \filterFreq, \filterRes, \filterMorph]],
+                ["Filter", [\filterType, \filterFreq, \filterRes, \filterMorph, \filterDrive]],
                 ["Envelope", [\filterEnvAmount, \filterSense, \filterRelease, \filterKey, \filterKeyFilter]],
                 ["LFO", [\filterLfoWave, \filterLfoAmount, \filterLfoBeats, \filterLfoHz]],
                 ["Steps", [\filterStepAmount, \filterStepSync, \filterStepCount, \filterStepGlide, \filterStepKey]],
@@ -1380,10 +1460,14 @@ MegaSAFx {
 
             // ---- Auto Filter
             (fx: \filter, name: \filterType, label: "Type",
-                spec: ControlSpec(0, 4, \lin, 1, 4),
-                choices: [[0, "Low-pass"], [1, "High-pass"], [2, "Band-pass"], [3, "Notch"], [4, "Morph"]],
-                tip: "The filter's type, all 24 dB per octave. Morph, the default,\n"
-                    "slides from low-pass through band-pass to high-pass."),
+                spec: ControlSpec(0, 7, \lin, 1, 4),
+                choices: [[0, "Low-pass"], [1, "High-pass"], [2, "Band-pass"], [3, "Notch"], [4, "Morph"],
+                    [5, "Vowel"], [6, "Ladder"], [7, "Comb"]],
+                tip: "The filter's type. Morph, the default, slides from low-pass through\n"
+                    "band-pass to high-pass, 24 dB per octave. Vowel: a voice's formants,\n"
+                    "the cutoff singing u, o, a, e, i. Ladder: a transistor ladder's\n"
+                    "low-pass, fattened by Drive. Comb: rings at the cutoff's pitch, always\n"
+                    "on a note of the loop's key."),
             (fx: \filter, name: \filterFreq, label: "Frequency", units: " Hz",
                 spec: ControlSpec(30, 18000, \exp, 0, 311.094842),
                 tip: "Cutoff: 311 Hz by default. The envelope and the LFO move it from here."),
@@ -1394,6 +1478,10 @@ MegaSAFx {
                 spec: ControlSpec(0, 1, \lin, 0, 0.1641),
                 tip: "With Type Morph: 0 % low-pass, 50 % band-pass, 100 % high-pass.\n"
                     "16 % by default, so mostly low-pass."),
+            (fx: \filter, name: \filterDrive, label: "Drive", units: " %", scale: 100,
+                spec: ControlSpec(0, 1, \lin, 0, 0.4),
+                tip: "With Type Ladder: how hard your playing drives the ladder, up to\n"
+                    "30 dB, fatter and dirtier but not louder. 40 % by default."),
             (fx: \filter, name: \filterEnvAmount, label: "Envelope", units: " %", scale: 100, centered: true,
                 spec: ControlSpec(-1, 1, \lin, 0, 0.756379),
                 tip: "How far your picking opens the filter: +76 % by default.\n"

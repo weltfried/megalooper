@@ -52,7 +52,7 @@ setting it has.
   the Pitch Loops' two voices, the EQ's bands.
 - **Faded settings** do nothing as the others stand: the Envelope
   Filter's LFO Rate while LFO Sync is not Free, its Morph but with Type
-  Morph, a Key Filter while the effect hears itself, Pitch Shift's Window
+  Morph and its Drive but with Ladder, a Key Filter while the effect hears itself, Pitch Shift's Window
   in FFT mode, a synced Tremolo's Rate. They still set, so the sound is
   ready when you switch.
 - **Feedback** stops at 90 % on every effect that has it, and what goes
@@ -140,8 +140,26 @@ Every note opens it by how hard you play it, then it closes over the
 cutoff on the loop's grid too. At its defaults it is mostly a low-pass at
 311 Hz, a dark quack that brightens on every pick.
 
-All its types are 24 dB per octave. *Morph*, the default, slides from
-low-pass through band-pass to high-pass as **Morph** goes from 0 to 100 %.
+Low-pass, High-pass, Band-pass, Notch and Morph are 24 dB per octave.
+*Morph*, the default, slides from low-pass through band-pass to high-pass as
+**Morph** goes from 0 to 100 %. Three more types each have a voice of their
+own:
+
+- **Vowel.** A voice's five formants, as a talk box shapes a guitar. The
+  cutoff picks the vowel, an octave each: *u* at 200 Hz, then *o*, *a* at
+  800 Hz, *e*, and *i* at 3.2 kHz, gliding between them. A pick opens it
+  from *u* towards *i* and it closes back, and the LFO and the steps move it
+  through the vowels too. **Res** narrows the formants, from three times a
+  voice's width to a third of it.
+- **Ladder.** A model of a transistor ladder's low-pass, its stages
+  saturating as an analogue ladder's do. **Drive** turns your playing up
+  into it, by up to 30 dB: fatter and dirtier, but not louder. Turned up,
+  its **Res** rings without the drop in level a ladder's resonance brings.
+- **Comb.** A metallic ring at the cutoff's pitch, up to 4 kHz, always on
+  the nearest note of the loop's key, in its tuning (no key heard: the
+  nearest semitone). The envelope and the LFO walk it through the key's
+  notes, and the steps play a tune with it. **Res** sets how long it rings,
+  20 ms to 1.5 s.
 
 - **The LFO on the loop's grid.** Synced, every sweep starts on its line:
   the note values count from the loop's bar 1, so a 1/4 sweep starts on
@@ -179,10 +197,11 @@ low-pass through band-pass to high-pass as **Morph** goes from 0 to 100 %.
 
 | Setting | Range | Default | What it does |
 |---|---|---|---|
-| **Type** | Low-pass, High-pass, Band-pass, Notch, Morph | Morph | The filter |
-| **Frequency** | 30 Hz to 18 kHz | 311 Hz | The cutoff. The envelope and the LFO move it from here |
-| **Res** | 0 to 100 % | 31 % | Resonance |
+| **Type** | Low-pass, High-pass, Band-pass, Notch, Morph, Vowel, Ladder, Comb | Morph | The filter |
+| **Frequency** | 30 Hz to 18 kHz | 311 Hz | The cutoff (with Vowel, the vowel; with Comb, the pitch). The envelope and the LFO move it from here |
+| **Res** | 0 to 100 % | 31 % | Resonance. With Vowel, how narrow the formants are; with Comb, how long it rings |
 | **Morph** | 0 to 100 % | 16 % | With Type Morph: 0 % low-pass, 50 % band-pass, 100 % high-pass |
+| **Drive** | 0 to 100 % | 40 % | With Type Ladder: how hard your playing drives the ladder, up to 30 dB, fatter and dirtier but not louder |
 | **Envelope** | −100 to 100 % | +76 % | How far your picking moves the cutoff; 100 % is four octaves. Negative moves it down instead |
 | **Sense** | 0.5 to 30× | 3× | How hard a pick has to be to reach the top of the envelope. Higher reacts to softer playing |
 | **Release** | 10 ms to 3 s | 250 ms | How fast the envelope lets go after a note |
@@ -196,7 +215,7 @@ low-pass through band-pass to high-pass as **Morph** goes from 0 to 100 %.
 | **Step Sync** | 1/16 to 1/1, Groups, 1 bar, 2 bars | Groups | One step per this note value, counted from the loop's bar 1, triplets (T) and dotted (D) too; or one a beat group, a bar or two bars |
 | **Steps** | 1 to 16 | 16 | How many steps play before the first again |
 | **Glide** | 0 to 100 % | 0 % | Slides into each step over this share of it, in a straight line; 0 jumps |
-| **In key** | Off, On | Off | Puts the stepped cutoff on the nearest note of the loop's key (no key heard: the nearest semitone) |
+| **In key** | Off, On | Off | Puts the stepped cutoff on the nearest note of the loop's key (no key heard: the nearest semitone). The Comb is always in the key |
 | **Cutoff steps** | −36 to +36 semitones, 16 of them | 0 | The lane: each step's semitones off Frequency while it plays |
 | **Makeup** | 0 to 100 % | 0 % | Brings a quiet filtered sound back towards the instrument's level, by up to 26 dB |
 | **Output** | −24 to 0 dB | 0 dB | The level after a soft clip |

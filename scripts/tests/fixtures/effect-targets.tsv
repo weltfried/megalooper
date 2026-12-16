@@ -51,6 +51,7 @@ sa.fx.filterLfoHz	LFO Rate	Envelope Filter	Effects	continuous
 sa.fx.filterLfoWave	LFO Wave	Envelope Filter	Effects	choice
 sa.fx.filterMakeup	Makeup	Envelope Filter	Effects	continuous
 sa.fx.filterMorph	Morph	Envelope Filter	Effects	continuous
+sa.fx.filterDrive	Drive	Envelope Filter	Effects	continuous
 sa.fx.filterOutput	Output	Envelope Filter	Effects	continuous
 sa.fx.filterRelease	Release	Envelope Filter	Effects	continuous
 sa.fx.filterRes	Res	Envelope Filter	Effects	continuous

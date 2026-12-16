@@ -49,7 +49,16 @@
 //   highsCut   the same with Key Filter at 100 Hz: the key's lows only,
 //              nearly nothing
 //
-// Two renders (scsynth -N on a far port), the noise seeded; megalooper, if
+// The types after Morph (2026-12-16), MegaSAFx's own device again, envelope
+// and LFO off: Vowel, Ladder and Comb finite and under full scale at 18 kHz
+// and 30 Hz, Res and Drive 100 %, on full-scale noise; each within 5 dB of
+// the Low-pass on a plucked saw; the Vowel's formants where its vowel puts
+// them (a at 800 Hz, i at 3200); the Ladder's Drive dirtying a sine (its
+// third harmonic) without making it louder; the Comb ringing on the key's
+// note: the nearest semitone with no key, the lower on a tie, in the key's
+// tuning.
+//
+// Four renders (scsynth -N on a far port), the noise seeded; megalooper, if
 // it runs, is not touched. Exits 0 if every check passed, 1 otherwise.
 (
 var sr = 48000, block = 64;
@@ -286,6 +295,124 @@ ok.("free at 2 Hz: a cycle every half second, wherever the grid is",
     ok.("Key Drums, bursts of highs: it opens on each (over 6 dB)", sw[2] > 6, sw[2].round(0.1).asString ++ " dB");
     ok.("...with Key Filter at 100 Hz, the key's lows only: under a third of that",
         sw[3] < (sw[2] / 3), sw[3].round(0.1).asString ++ " dB against " ++ sw[2].round(0.1));
+}.value;
+
+"== the Envelope Filter's Vowel, Ladder and Comb ==".postln;
+{
+    var dur = 2.5;
+    // [label, Type, Frequency, Res, Drive, the source (0 pink noise at about
+    // -20 dBFS, 1 a plucked saw at 110 Hz twice a second, 2 a sine at 110 Hz
+    // at -12 dBFS, 3 white noise at full scale), the key (nil: none heard)].
+    var cpcMajor = (root: 0, pcs: [0, 2, 4, 5, 7, 9, 11], cents: 0);
+    var minorPent = (root: 4, pcs: [2, 4, 7, 9, 11], cents: 26);
+    var typeCases = [
+        [\lowPluck, 0, 311, 0.307884, 0.4, 1, nil],
+        [\vowelPluck, 5, 311, 0.307884, 0.4, 1, nil],
+        [\ladderPluck, 6, 311, 0.307884, 0.4, 1, nil],
+        [\combPluck, 7, 311, 0.307884, 0.4, 1, nil],
+        [\vowelU, 5, 200, 0.307884, 0.4, 0, nil],
+        [\vowelA, 5, 800, 0.307884, 0.4, 0, nil],
+        [\vowelI, 5, 3200, 0.307884, 0.4, 0, nil],
+        [\drive0, 6, 2000, 0.307884, 0, 2, nil],
+        [\drive100, 6, 2000, 0.307884, 1, 2, nil],
+        [\combNoKey, 7, 450, 1, 0.4, 3, nil],
+        [\combInKey, 7, 466.164, 1, 0.4, 3, cpcMajor],
+        [\combTuned, 7, 440, 1, 0.4, 3, minorPent]
+    ] ++ [5, 6, 7].collect { |t| [[\vowelTop, \ladderTop, \combTop][t - 5], t, 18000, 1, 1, 3, nil] }
+      ++ [5, 6, 7].collect { |t| [[\vowelBottom, \ladderBottom, \combBottom][t - 5], t, 30, 1, 1, 3, nil] };
+    // Each case three channels: the device's output, and it through a band
+    // at 650 Hz (a's first formant) and at 1870 Hz (i's second).
+    var bandDef = SynthDef(\nrtFilterBands, { |bus, out|
+        var sig = In.ar(bus, 1);
+        Out.ar(out, [sig, BPF.ar(BPF.ar(sig, 650, 0.15), 650, 0.15), BPF.ar(BPF.ar(sig, 1870, 0.08), 1870, 0.08)]);
+    });
+    var typeSrcDef = SynthDef(\nrtFilterTypeSrc, { |bus, kind = 0|
+        var pluck = LPF.ar(Saw.ar(110), 3000) * Decay2.ar(Impulse.ar(2), 0.003, 0.35) * 0.5;
+        var sig = Select.ar(kind, [PinkNoise.ar * 0.4, pluck, SinOsc.ar(110) * -12.dbamp, WhiteNoise.ar]);
+        Out.ar(bus, [sig, sig]);
+    });
+    var n = typeCases.size, chans = n * 3;
+    var idx = { |label| typeCases.detectIndex { |c| c[0] == label } };
+    var series = { |i, k, from = 0.5, to = 2.4|
+        ((from * sr).asInteger .. (to * sr).asInteger - 1).collect { |f| data[(f * chans) + (i * 3) + k] }
+    };
+    var rms = { |i, k = 0| var xs = series.(i, k); (xs.squared.sum / xs.size).sqrt.ampdb };
+    // A harmonic of 110 Hz, its level in dB, by a DFT over a second.
+    var partial = { |i, hz|
+        var xs = series.(i, 0, 1, 2), re = 0, im = 0;
+        xs.do { |v, k| re = re + (v * cos(2pi * hz * k / sr)); im = im + (v * sin(2pi * hz * k / sr)) };
+        ((re.squared + im.squared).sqrt * 2 / xs.size).ampdb
+    };
+    // The comb's pitch: the lag (60 to 160 samples, 300 to 800 Hz, short of
+    // two periods: a period between two samples can make the second the
+    // best) where its output is most like itself, between samples by a
+    // parabola.
+    var pitch = { |i|
+        var xs = series.(i, 0, 1, 1.25), ac, best, a, b, c;
+        ac = (60 .. 160).collect { |lag| var acc = 0; (0 .. xs.size - lag - 1).do { |k| acc = acc + (xs[k] * xs[k + lag]) }; acc };
+        best = ac.maxIndex;
+        if((best > 0) and: { best < (ac.size - 1) }) {
+            a = ac[best - 1]; b = ac[best]; c = ac[best + 1];
+            sr / (best + 60 + ((a - c) / (2 * (a - (2 * b) + c))))
+        } { sr / (best + 60) }
+    };
+    var lv, x, y, h3;
+    score = [[0.0, [\d_recv, typeSrcDef.asBytes]], [0.0, [\d_recv, bandDef.asBytes]],
+        [0.0, [\d_recv, MegaSAFx.deviceDef(\filter).asBytes]], [0.0, [\d_recv, seedDef.asBytes]],
+        [0.01, [\s_new, \nrtFilterSeed, 8999, 0, 0]]];
+    typeCases.do { |c, i|
+        // Private buses past the outputs (an output channel is a bus too).
+        var bus = chans + 64 + (i * 2), base = 20000 + (i * 10);
+        score = score ++ [
+            [0.05, [\s_new, \nrtFilterTypeSrc, base, 1, 0, \bus, bus, \kind, c[5]]],
+            [0.05, ([\s_new, MegaSAFx.deviceDefName(\filter), base + 2, 3, base, \bus, bus, \filterOn, 1,
+                \filterType, c[1], \filterFreq, c[2], \filterRes, c[3], \filterDrive, c[4],
+                \filterEnvAmount, 0, \filterLfoAmount, 0, \keyBuses, [90, 90, 90, 90, 90]]
+                ++ MegaSAFx.keyControls(c[6])).asOSCArgArray],
+            [0.05, [\s_new, \nrtFilterBands, base + 3, 3, base + 2, \bus, bus, \out, i * 3]],
+            [dur - 0.05, [\n_free, base, base + 2, base + 3]]
+        ];
+    };
+    data = render.(score, chans, dur);
+    if(data.isNil) { "NRT FILTER FAILED — no render".postln; 1.exit };
+    ok.("every render is finite", data.every { |v| v.isNaN.not and: { v.abs < inf } });
+    [\vowelTop, \ladderTop, \combTop, \vowelBottom, \ladderBottom, \combBottom].do { |label|
+        lv = rms.(idx.(label));
+        ok.(label ++ ": at Res and Drive 100 % on full-scale noise, it sounds and stays under full scale",
+            (lv > -60) and: { series.(idx.(label), 0, 0.05, dur - 0.1).every { |v| v.abs <= 1 } }, lv.round(0.1).asString ++ " dB");
+    };
+    // About as loud as the Low-pass at the defaults on a plucked note
+    // (measured 2026-12-16: Vowel -1.5, Ladder +0.1, Comb -3.7 dB).
+    lv = rms.(idx.(\lowPluck));
+    [\vowelPluck, \ladderPluck, \combPluck].do { |label|
+        x = rms.(idx.(label)) - lv;
+        ok.(label ++ ": within 5 dB of the Low-pass on a plucked note", x.abs < 5, x.round(0.1).asString ++ " dB");
+    };
+    // Vowel on noise: a's first formant (650 Hz) only at a, i's second
+    // (1870 Hz) only at i, each 6 dB over the other two vowels'.
+    x = [\vowelU, \vowelA, \vowelI].collect { |label| rms.(idx.(label), 1) };
+    y = [\vowelU, \vowelA, \vowelI].collect { |label| rms.(idx.(label), 2) };
+    ("  (650 Hz: u, a, i " ++ x.round(0.1) ++ " dB; 1870 Hz: " ++ y.round(0.1) ++ " dB)").postln;
+    ok.("Vowel at 800 Hz is a: its first formant, 650 Hz, 6 dB over u's and i's", (x[1] - x[0] > 6) and: { x[1] - x[2] > 6 });
+    ok.("Vowel at 3200 Hz is i: its second formant, 1870 Hz, 6 dB over u's and a's", (y[2] - y[0] > 6) and: { y[2] - y[1] > 6 });
+    // Ladder, a sine at 110 Hz under a 2 kHz cutoff: Drive 100 % adds a
+    // third harmonic Drive 0 does not, no more than 3 dB louder (measured:
+    // -51.6 and -15.6 dB against the fundamental, +2.1 dB).
+    h3 = [\drive0, \drive100].collect { |label| var i = idx.(label); partial.(i, 330) - partial.(i, 110) };
+    x = rms.(idx.(\drive100)) - rms.(idx.(\drive0));
+    ok.("Ladder, Drive 0: clean (third harmonic under -40 dB)", h3[0] < -40, h3[0].round(0.1).asString ++ " dB");
+    ok.("Ladder, Drive 100 %: driven (third harmonic over -25 dB)", h3[1] > -25, h3[1].round(0.1).asString ++ " dB");
+    ok.("...and no more than 3 dB louder", x.abs < 3, x.round(0.1).asString ++ " dB");
+    // Comb on white noise, Res 100 %: it rings on the key's note. No key: 450 Hz
+    // to A, 440. C major: A# (466 Hz) between A and B to the lower, A. E
+    // minor pentatonic 26 cents sharp: 440 to its A, 446.7 Hz.
+    [[\combNoKey, 440, "no key heard: 450 Hz rings on the nearest semitone, A 440"],
+        [\combInKey, 440, "C major: A# rings on the key's A, 440 (the lower on a tie)"],
+        [\combTuned, 440 * (2 ** (26 / 1200)), "E minor pentatonic 26 cents sharp: on its A, 446.7 Hz"]].do { |w|
+        x = pitch.(idx.(w[0]));
+        y = (x / w[1]).log2 * 1200;
+        ok.("Comb, " ++ w[2], y.abs < 5, x.round(0.1).asString ++ " Hz, " ++ y.round(0.1) ++ " cents off");
+    };
 }.value;
 
 "".postln;

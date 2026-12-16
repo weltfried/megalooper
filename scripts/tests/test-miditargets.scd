@@ -67,7 +67,7 @@ families = [
     [\live, "^live\\.record$", 1],
     [\fxOn, "^sa\\.fxOn\\.(" ++ MegaSAFx.typeKeys.join("|") ++ ")$", 17],
     // (A lane's values are no targets: the Envelope Filter's steps.)
-    [\fx, "^sa\\.fx\\.(" ++ MegaSAFx.params.reject { |x| x[\lane].notNil }.collect { |x| x[\name] }.join("|") ++ ")$", 142],
+    [\fx, "^sa\\.fx\\.(" ++ MegaSAFx.params.reject { |x| x[\lane].notNil }.collect { |x| x[\name] }.join("|") ++ ")$", 143],
     [\fxReset, "^sa\\.fxReset\\.(" ++ MegaSAFx.typeKeys.join("|") ++ ")$", 17],
     [\fxRandom, "^sa\\.fxRandom\\.(" ++ MegaSAFx.typeKeys.join("|") ++ ")$", 17],
     [\level, "^sa\\.level\\.(guitar|bass|loop|drums|onsetKit|synth|master)$", 7],
@@ -266,7 +266,7 @@ protect {
         var wantLines = want.split($\n).reject(_.isEmpty);
         ~tEq.("the effects' controls are exactly the snapshot's: ids, labels, groups, tabs, kinds",
             [have.reject { |l| wantLines.includesEqual(l) }, wantLines.reject { |l| have.includesEqual(l) }], [[], []]);
-        ~tEq.("...all 176 of them", have.size, 176);
+        ~tEq.("...all 177 of them", have.size, 177);
     }.value;
 
     live = [targets.size, count.(there)];
@@ -486,7 +486,7 @@ protect {
     ~tEq.("Bit Depth, a count: a quarter of the way is 5 bits", [heard.(sa, { act.('sa.fx.reduxBits', [\position, 0.25]) }),
         sa.fxParam(\reduxBits)], [[[\fxParam, \reduxBits, 5.0], [\fxSetting, \redux, \reduxBits, 5.0]], 5.0]);
     ~tEq.("an effect's menu: a knob picks High-pass, a press moves on to Band-pass",
-        [heard.(sa, { act.('sa.fx.filterType', [\position, 0.3]) }), targets['sa.fx.filterType'][\get].value,
+        [heard.(sa, { act.('sa.fx.filterType', [\position, 0.15]) }), targets['sa.fx.filterType'][\get].value,
             { act.('sa.fx.filterType', [\next]); sa.fxParam(\filterType) }.value],
         [[[\fxParam, \filterType, 1.0], [\fxSetting, \filter, \filterType, 1.0]], 1, 2.0]);
     ~tEq.("...the echo's note values are its divisions", { act.('sa.fx.echoBeatsL', [\position, 0]); sa.fxParam(\echoBeatsL) }.value,
@@ -652,10 +652,10 @@ protect {
         ~tEq.("a moved device keeps its controls: they reach it where it is now",
             [got.collect(_.first), ~tLastSet.(sa, sa.fxNode(\delay), \delayMix)], [[\fxParam, \fxSetting], sa.fxParam(\delayMix)]);
         d2 = sa.insertDevice(\guitar, nil, \delay);
-        ~tEq.("a second Delay has its own controls, built again after the insert: the effects' 193 and its eleven",
+        ~tEq.("a second Delay has its own controls, built again after the insert: the effects' 194 and its eleven",
             { var now = ~midiTargetsBuild.();
               [now.keys.asArray.count { |id| id.asString.beginsWith("sa.fx") }, now.includesKey('sa.fxOn.delay2')] }.value,
-            [204, true]);
+            [205, true]);
         act.('sa.fx.delayTimeR', [\position, 0.75]);
         ~tAssert.("...and the Delay's settings still drive the first Delay, never the second",
             (d2.param(\delayTimeR) == MegaSAFx.param(\delayTimeR)[\spec].default)
@@ -740,7 +740,7 @@ protect {
         [before ++ " › " ++ t['sa.fx.delayMix'][\label], before, t['looper.trigger'][\label]]);
     ~megaSA = nil;
     ~tEq.("with no Megalooper SA the reason is that", ~midiTargetWhy.('sa.fxOn.delay'), "This rig has no effect chains");
-    ~tEq.("...and the family is every type's first device's, from the table", ~midiTargetsBuild.(\effects).size, 193);
+    ~tEq.("...and the family is every type's first device's, from the table", ~midiTargetsBuild.(\effects).size, 194);
     ~megaSA = sa;
     sa.undo;
     ~midiTargets = keptTargets;

@@ -687,8 +687,10 @@ def sa_settings(effect, live):
             beats = snapped
         return {
             # Live: 0 LP, 1 HP, 2 BP, 3 Notch, 4 Morph, 5 DJ, 6 Comb, 7 Resampling,
-            # 8 Notch+LP, 9 Vowel; SA builds the first five.
-            "filterType": {5: 0, 6: 2, 7: 0, 8: 3, 9: 2}.get(live_type, live_type),
+            # 8 Notch+LP, 9 Vowel; SA builds the first five, and its own Vowel
+            # (5), Ladder (6) and Comb (7, always in the loop's key) since
+            # 2026-12-16.
+            "filterType": {5: 0, 6: 7, 7: 0, 8: 3, 9: 5}.get(live_type, live_type),
             "filterFreq": get(("AutoFilter2", "Filter_Frequency")),
             "filterRes": get(("AutoFilter2", "Filter_Resonance")),
             "filterMorph": get(("AutoFilter2", "Filter_Morph")),

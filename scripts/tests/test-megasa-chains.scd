@@ -253,14 +253,16 @@ fingerprint = { |bytes|
 // (test-filter-grid.scd, nrt-filter.scd); nrt-chains passed on it, every
 // scenario but Bias FX's, which a sandboxed run cannot open. And again
 // 2026-12-16: its steps on the grid, in the loop's key if asked
-// (nrt-filter.scd); nrt-chains passed on it, as before.
+// (nrt-filter.scd); nrt-chains passed on it, as before. The same day its
+// Vowel, Ladder and Comb types and Drive (nrt-filter.scd); nrt-chains
+// passed on it again (all but BIAS FX, which the sandbox cannot load).
 baseline = (
     'megaSAChainIn': [216, 30983118],
     'megaSAChainCopy': [151, 298444183],
     'megaSADevNull': [144, 992001537],
     'megaSADevShifter': [3148, 917785194],
     'megaSADevDelay': [2246, 880224587],
-    'megaSADevFilter': [21882, 743649233],
+    'megaSADevFilter': [28912, 853727525],
     'megaSADevPitchLoop': [5137, 789196505],
     'megaSADevEcho': [4036, 513022876],
     'megaSADevSaturator': [3088, 619047135],

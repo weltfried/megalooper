@@ -11,9 +11,15 @@ var idle = { |type, given| MegaSAFx.idleSettings(type, given !? { |g| IdentityDi
 var steps = { |vals| MegaSAFx.filterStepNames.collect { |n, i| [n, vals[i] ? 0] }.flatten };
 
 // ---- the Envelope Filter ------------------------------------------------------------
-~tEq.("the filter as it starts: Key Filter (keyed by itself), LFO Rate (Sync 1/4) and the steps' Amt, Sync, Steps, Glide (all at 0)",
-    idle.(\filter), Set[\filterKeyFilter, \filterLfoHz, \filterStepAmount, \filterStepSync, \filterStepCount, \filterStepGlide]);
+~tEq.("the filter as it starts: Drive (Type Morph), Key Filter (keyed by itself), LFO Rate (Sync 1/4) and the steps' Amt, Sync, Steps, Glide (all at 0)",
+    idle.(\filter), Set[\filterDrive, \filterKeyFilter, \filterLfoHz, \filterStepAmount, \filterStepSync, \filterStepCount, \filterStepGlide]);
 ~tEq.("...Type High-pass: Morph too", idle.(\filter, [\filterType, 1]) - idle.(\filter), Set[\filterMorph]);
+~tEq.("...Type Ladder: Drive no more, Morph faded", [idle.(\filter, [\filterType, 6]).includes(\filterDrive),
+    idle.(\filter, [\filterType, 6]).includes(\filterMorph)], [false, true]);
+~tEq.("...Type Vowel: Morph and Drive", idle.(\filter, [\filterType, 5]).sect(Set[\filterMorph, \filterDrive, \filterStepKey]),
+    Set[\filterMorph, \filterDrive]);
+~tEq.("...Type Comb: In key too, as the comb is always in the key",
+    idle.(\filter, [\filterType, 7]).sect(Set[\filterMorph, \filterDrive, \filterStepKey]), Set[\filterMorph, \filterDrive, \filterStepKey]);
 ~tEq.("...keyed by the drums: Key Filter no more", idle.(\filter, [\filterKey, 4]).includes(\filterKeyFilter), false);
 ~tEq.("...LFO Sync Free: Rate no more", idle.(\filter, [\filterLfoBeats, 0]).includes(\filterLfoHz), false);
 ~tEq.("...LFO Amt 0: the LFO's Wave, Sync and Rate", idle.(\filter, [\filterLfoAmount, 0]).sect(Set[\filterLfoWave, \filterLfoBeats, \filterLfoHz]),
@@ -24,7 +30,7 @@ var steps = { |vals| MegaSAFx.filterStepNames.collect { |n, i| [n, vals[i] ? 0] 
 ~tEq.("...a step drawn but Step Amt 0: Sync, Steps and Glide, not Amt itself",
     idle.(\filter, steps.([0, 0, 7]) ++ [\filterStepAmount, 0]).sect(Set[\filterStepAmount, \filterStepSync, \filterStepCount, \filterStepGlide]),
     Set[\filterStepSync, \filterStepCount, \filterStepGlide]);
-~tEq.("...In key never (it puts Frequency in the key), nor a step's value",
+~tEq.("...In key never but with Comb (it puts Frequency in the key), nor a step's value",
     (idle.(\filter) ++ idle.(\filter, [\filterStepAmount, 0])).select { |n| (n == \filterStepKey) or: { n.asString.beginsWith("filterStep") and: { n.asString.last.isDecDigit } } },
     Set[]);
 
