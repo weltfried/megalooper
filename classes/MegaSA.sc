@@ -188,7 +188,8 @@ MegaSA {
             fx: [\state, [\id, \on], "a device switched on or off"],
             fxParam: [\state, [\name, \value], "a default device's setting, named alone (its id is its type)"],
             fxSetting: [\state, [\id, \name, \value], "any device's setting"],
-            fxRandom: [\state, [\id, \draws], "a device drawn at random: how many draws Undo random can take back"],
+            fxRandom: [\state, [\id, \draws], "a device drawn at random or reset: how many of those Undo can take back"],
+            fxVariation: [\state, [\id, \name], "the variation a device's settings were last set to (its name), nil for none"],
             fxStep: [\state, [\id, \step], "the step a device's steps play now (0-based; the Envelope Filter's), at every step"],
             latency: [\state, [\track, \seconds], "a chain's delay"],
             level: [\state, [\strip, \amp], "a strip's level, linear"],
@@ -982,8 +983,40 @@ MegaSA {
     }
 
     // Every setting of one device back to the Live set's value.
+    // Undo takes a Reset back as it does a Random (undoRandomFx), so a
+    // Reset pressed by mistake, on stage or by a footswitch, costs nothing.
+    // One that changes nothing is no step to take back.
     resetFx { |key|
-        this.device(key) !? { |d| d.params.do { |p| this.prSetParam(d, p[\name], p[\spec].default) } };
+        this.device(key) !? { |d|
+            if(d.params.notEmpty and: { d.edited or: { d.variation.notNil } }) {
+                this.prKeepForUndo(d);
+                d.params.do { |p| this.prSetParam(d, p[\name], p[\spec].default) };
+                this.setVariation(d.id, nil);
+                this.changed(\fxRandom, d.id, this.randomBackCount(d.id));
+            };
+        };
+    }
+
+    // A device's settings, and the variation they were, for undoRandomFx
+    // to put back: before a Random or a Reset, randomBackMax of them.
+    prKeepForUndo { |d|
+        randomBefore[d.id] = (randomBefore[d.id] ?? { List.new }).add([d.settings.copy, d.variation]);
+        while { randomBefore[d.id].size > this.class.randomBackMax } { randomBefore[d.id].removeAt(0) };
+    }
+
+    // The variation a device's settings were last set to (`name`, a String:
+    // recalled or saved as one), or nil for none, and \fxVariation when it
+    // changes. The Effects tile names it. Reset and Random let it go, Undo
+    // random takes it back with the settings, a sound keeps it. A plugin has
+    // none.
+    setVariation { |id, name|
+        var d = this.device(id), n = name !? { |x| x.asString.stripWhiteSpace };
+        if(d.isNil or: { d.isPlugin }) { ^this };
+        if(n.notNil and: { n.isEmpty }) { n = nil };
+        if(d.variation != n) {
+            d.variation = n;
+            this.changed(\fxVariation, d.id, n);
+        };
     }
 
     // Every setting of one device at a random value (MegaSAFx.randomValue),
@@ -994,18 +1027,16 @@ MegaSA {
     // the device, or nil for no such id.
     randomizeFx { |key|
         ^this.device(key) !? { |d|
-            if(d.params.notEmpty) {
-                randomBefore[d.id] = (randomBefore[d.id] ?? { List.new }).add(d.settings.copy);
-                while { randomBefore[d.id].size > this.class.randomBackMax } { randomBefore[d.id].removeAt(0) };
-            };
+            if(d.params.notEmpty) { this.prKeepForUndo(d) };
             d.params.do { |p|
                 if(MegaSAFx.randomKeeps.includes(p[\name]).not) { this.prSetParam(d, p[\name], MegaSAFx.randomValue(p)) } };
+            this.setVariation(d.id, nil);
             this.changed(\fxRandom, d.id, this.randomBackCount(d.id));
             d
         }
     }
 
-    // How many Randoms on one device undoRandomFx can take back.
+    // How many Randoms and Resets on one device undoRandomFx can take back.
     *randomBackMax { ^16 }
 
     randomBackCount { |key| ^(randomBefore[key] ? []).size }
@@ -1016,9 +1047,11 @@ MegaSA {
     // structure's (prRecord), so this is Random's own. Answers the device, or
     // nil with no Random to take back.
     undoRandomFx { |key|
-        var d = this.device(key), was = randomBefore[key];
+        var d = this.device(key), was = randomBefore[key], back;
         if(d.isNil or: { was.isNil } or: { was.isEmpty }) { ^nil };
-        was.pop.keysValuesDo { |k, v| if(d.settings.includesKey(k) and: { d.param(k) != v }) { this.prSetParam(d, k, v) } };
+        back = was.pop;
+        back[0].keysValuesDo { |k, v| if(d.settings.includesKey(k) and: { d.param(k) != v }) { this.prSetParam(d, k, v) } };
+        this.setVariation(d.id, back[1]);
         this.changed(\fxRandom, d.id, this.randomBackCount(d.id));
         ^d
     }
@@ -1532,6 +1565,7 @@ MegaSA {
         d.prCopyOn(spec[\on], if(spec[\type] == \plugin) { spec[\name] } { MegaSAFx.nameNow(spec[\id], spec[\type], spec[\name]) });
         d.fileExtras = this.prExtrasOf(spec);
         spec[\state] !? { |x| d.state = (kind: x[\kind], file: x[\file], path: sound.statePath(spec)) };
+        if(d.isPlugin.not) { d.variation = spec[\variation] };
         ^d
     }
 
@@ -1551,6 +1585,7 @@ MegaSA {
             x[\settingsExtras] !? { |more| spec.put(\settingsExtras, more) };
         } {
             spec.put(\settings, d.settings.copy);
+            d.variation !? { |v| spec.put(\variation, v) };
             spec.put(\settingsExtras, x[\settingsExtras] ? []);
         };
         ^spec
@@ -1750,6 +1785,7 @@ MegaSA {
                 if(d.type == x[\type]) {
                     x[\settings] !? { |settings|
                         settings.keysValuesDo { |k, v| if(d.param(k) != v) { this.prSetParam(d, k, v) } } };
+                    this.setVariation(d.id, x[\variation]);
                     if(d.isPlugin.not and: { d.name != MegaSAFx.nameNow(x[\id], x[\type], x[\name]) }) {
                         this.renameDevice(d.id, MegaSAFx.nameNow(x[\id], x[\type], x[\name])) };
                     if(d.isPlugin and: { d.name != x[\name] }) { this.renameDevice(d.id, x[\name]) };

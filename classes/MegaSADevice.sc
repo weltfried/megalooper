@@ -24,6 +24,10 @@ MegaSADevice {
     // Where a plugin's state was last read from or written to: (kind:
     // \program or \bank, file: its plain name, path: where it is), or nil.
     var <>state;
+    // The variation its settings were last set to, recalled or saved as one
+    // (a String: its name), or nil (MegaSA.setVariation). The Effects tile
+    // names it; a sound keeps it.
+    var <>variation;
 
     // A device of a built-in type, every setting at its type's default (the
     // Live set's) unless `given` (name -> value) says otherwise: a number,

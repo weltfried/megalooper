@@ -1185,6 +1185,97 @@ MegaSAFx {
         ^d
     }
 
+    // The settings that do nothing while `settings` (a device's, name ->
+    // value; one left out is at its default) stand, as a type's rules say:
+    // the Effects editor fades them, and they still set, so a switch starts
+    // from them (as the Grains pane fades what its engine does not read).
+    //   filter     Morph but with Type Morph; the envelope's Sense, Release,
+    //              Key and Key Filter at Envelope 0; Key Filter keyed by
+    //              itself; the LFO's Wave, Sync and Rate at LFO Amt 0, and
+    //              Rate while Sync is not Free; with every step at 0 the
+    //              steps' Amt, Sync, Steps and Glide, and at Step Amt 0 the
+    //              last three (In key still puts Frequency in the key)
+    //   shifter    Window and the two spreads in FFT mode
+    //   delay      the wobble's Rate, Min and Max at LFO > Time 0
+    //   compressor Key Filter keyed by itself
+    //   redux      Post Freq with Post-Filter off
+    //   tremolo    Rate while Sync is not Free
+    //   rhythmEcho Length and Sense from the note (they are the grid's)
+    *idleSettings { |type, settings|
+        var v = { |name| (settings !? { |s| s[name] }) ?? { this.param(name) !? { |p| p[\spec].default } } };
+        ^(this.prIdleRules[type] !? { |f| f.(v).asSet.asArray } ? [])
+    }
+
+    *prIdleRules {
+        var when = { |flag, names| if(flag) { names } { [] } };
+        ^(
+            filter: { |v|
+                var still = this.filterStepNames.every { |n| v.(n) == 0 };
+                when.(v.(\filterType) != 4, [\filterMorph])
+                ++ when.(v.(\filterEnvAmount) == 0, [\filterSense, \filterRelease, \filterKey, \filterKeyFilter])
+                ++ when.(v.(\filterKey) == 0, [\filterKeyFilter])
+                ++ when.(v.(\filterLfoAmount) == 0, [\filterLfoWave, \filterLfoBeats, \filterLfoHz])
+                ++ when.(v.(\filterLfoBeats) > 0, [\filterLfoHz])
+                ++ when.(still, [\filterStepAmount])
+                ++ when.(still or: { v.(\filterStepAmount) == 0 }, [\filterStepSync, \filterStepCount, \filterStepGlide])
+            },
+            shifter: { |v| when.(v.(\shifterMode) >= 0.5, [\shifterWindow, \shifterPitchSpread, \shifterTimeSpread]) },
+            delay: { |v| when.(v.(\delayModDepth) == 0, [\delayLfoHz, \delayLfoMin, \delayLfoMax]) },
+            compressor: { |v| when.(v.(\compressorKey) == 0, [\compressorKeyFilter]) },
+            redux: { |v| when.(v.(\reduxPostFilter) < 0.5, [\reduxPostOctaves]) },
+            tremolo: { |v| when.(v.(\tremoloSync) > 0, [\tremoloRate]) },
+            rhythmEcho: { |v| when.(v.(\rhythmEchoMode) < 0.5, [\rhythmEchoLength, \rhythmEchoSense]) }
+        )
+    }
+
+    // How the Effects editor groups a type's settings, in its order: [title,
+    // [names]] each, every setting but a lane's in exactly one
+    // (test-fx-sections.scd); nil for a type of one short row (seven or
+    // fewer), which needs no titles. The filter's Steps hold the lane's
+    // count, so the lane is drawn under them.
+    *sectionsOf { |type| ^this.prSections[type] }
+
+    *prSections {
+        ^(
+            filter: [
+                ["Filter", [\filterType, \filterFreq, \filterRes, \filterMorph]],
+                ["Envelope", [\filterEnvAmount, \filterSense, \filterRelease, \filterKey, \filterKeyFilter]],
+                ["LFO", [\filterLfoWave, \filterLfoAmount, \filterLfoBeats, \filterLfoHz]],
+                ["Steps", [\filterStepAmount, \filterStepSync, \filterStepCount, \filterStepGlide, \filterStepKey]],
+                ["Out", [\filterMakeup, \filterOutput]]],
+            delay: [
+                ["Taps", [\delayTimeL, \delayTimeR, \delayFeedback, \delayMix]],
+                ["Wobble", [\delayModDepth, \delayLfoHz, \delayLfoMin, \delayLfoMax]]],
+            pitchLoop: [
+                ["Left voice", [\pitchLoopPitchL, \pitchLoopPosL, \pitchLoopSegL, \pitchLoopLfoRateL, \pitchLoopLfoL, \pitchLoopRandL]],
+                ["Right voice", [\pitchLoopPitchR, \pitchLoopPosR, \pitchLoopSegR, \pitchLoopLfoRateR, \pitchLoopLfoR, \pitchLoopRandR]],
+                ["Mix", [\pitchLoopMix, \pitchLoopFeedback, \pitchLoopHiCut, \pitchLoopOutput]]],
+            echo: [
+                ["Echo", [\echoBeatsL, \echoBeatsR, \echoMidSide, \echoFeedback]],
+                ["Tone", [\echoHp, \echoLp, \echoWobble]],
+                ["Ducking", [\echoDuckThresh, \echoDuckRelease]],
+                ["Reverb", [\echoReverb, \echoReverbDecay]],
+                ["Out", [\echoOutput, \echoMix]]],
+            saturator: [
+                ["Drive", [\saturatorType, \saturatorDrive, \saturatorBase, \saturatorFreq, \saturatorWidth, \saturatorDepth]],
+                ["Out", [\saturatorOutput, \saturatorMix]]],
+            redux: [
+                ["Crush", [\reduxRate, \reduxJitter, \reduxBits, \reduxDcShift]],
+                ["Filters", [\reduxPreFilter, \reduxPostFilter, \reduxPostOctaves]],
+                ["Out", [\reduxMix]]],
+            eq: [
+                ["Low", [\eqLowCut, \eqLowFreq, \eqLowGain]],
+                ["Mid 1", [\eqMid1Freq, \eqMid1Gain, \eqMid1Q]],
+                ["Mid 2", [\eqMid2Freq, \eqMid2Gain, \eqMid2Q]],
+                ["High", [\eqHighFreq, \eqHighGain, \eqHighCut]],
+                ["Out", [\eqOutput]]],
+            compressor: [
+                ["Compression", [\compressorThreshold, \compressorRatio, \compressorAttack, \compressorRelease, \compressorKnee]],
+                ["Key", [\compressorKey, \compressorKeyFilter]],
+                ["Out", [\compressorMakeup, \compressorMix]]]
+        )
+    }
+
     // A random value for a setting, as an effect's Random draws it: one of
     // its choices, or a point anywhere on its knob's travel, through the
     // spec's own curve (so an exponential knob is as likely low as high)

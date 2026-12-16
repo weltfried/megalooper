@@ -27,6 +27,11 @@ LooperTile : UserView {
     var <sub, <sw, <border, <borderWidth = 1, <dashed = false, <hatch = false, <ring, <ringWidth = 2;
     var <align = \center, <labelFont, <subFont, <swFont, <subAlpha = 0.8, <pad = 10;
     var <mark, <underline;
+    // A round mark left of the footswitch words, in the label's colour: what
+    // it stands for changed (the Effects tiles: a setting off its starting
+    // value, or off the variation it is named for). Kept apart from the
+    // words, so it is never read as part of a name.
+    var <dot = false;
     var pressed = false, fit = true;
     // The opacity it is drawn at (LooperBar's dim): a control that does
     // nothing now shows faded and still takes a press.
@@ -97,6 +102,10 @@ LooperTile : UserView {
     pad_ { |px| pad = px ? 10; this.prFit; this.prRefresh }
     // A 10 px square before a centred label, in its own colour (MIDI MAP's).
     mark_ { |c| mark = c; this.prRefresh }
+    dot_ { |flag| if((flag == true) != dot) { dot = flag == true; this.prFit; this.prRefresh } }
+    // The room the dot takes beside the footswitch words, kept whether it is
+    // shown or not where a tile reserves it (dotRoom).
+    *dotRoom { ^14 }
     // A 3 px bar along the bottom edge, in its colour (a tile that is on).
     underline_ { |c| underline = c; this.prRefresh }
 
@@ -136,7 +145,7 @@ LooperTile : UserView {
         if(fit and: { this.isClosed.not }) {
             labels = states.collect { |st| (st[0] ? "").asString.bounds(labelFont).width };
             swW = sw !? { |x| x.asString.bounds(swFont).width + 12 } ? 0;
-            w = (labels.maxItem ? 0) + swW + (if(mark.notNil) { 18 } { 0 });
+            w = (labels.maxItem ? 0) + swW + (if(mark.notNil) { 18 } { 0 }) + (if(dot) { this.class.dotRoom } { 0 });
             sub !? { |x| w = w.max(x.asString.bounds(subFont).width) };
             super.minWidth_((w + (2 * pad) + 2).ceil.asInteger);
         };
@@ -222,8 +231,15 @@ LooperTile : UserView {
             lh = (labelFont.size ? 14) + 6;
             top = if(sub.isNil) { (h - lh) / 2 } { 5 };
             Pen.stringInRect(label, Rect(pad, top, w - (2 * pad), lh),
-                this.prLabelFont(label, w - (2 * pad) - (sw !? { |s| s.asString.bounds(swFont).width + 10 } ? 0)),
+                this.prLabelFont(label, w - (2 * pad) - (sw !? { |s| s.asString.bounds(swFont).width + 10 } ? 0)
+                    - (if(dot) { this.class.dotRoom } { 0 })),
                 ink, QAlignment(\left));
+            if(dot) {
+                Pen.fillColor = ink;
+                Pen.addOval(Rect(w - pad - (sw !? { |s| s.asString.bounds(swFont).width + 10 } ? 0) - 9,
+                    top + (lh / 2) - 4, 8, 8));
+                Pen.fill;
+            };
             sw !? { |s|
                 Pen.stringInRect(s.asString, Rect(pad, top, w - (2 * pad), lh), swFont,
                     this.prFade(ink, 0.7), QAlignment(\right));

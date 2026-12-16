@@ -127,7 +127,7 @@ Routine {
             walk.(view);
             found
         };
-        var menu;
+        var menu, label, dot;
         ~effectsSelect.(\shifter);
         tick.();
         ok.("an effect outside a rack has no variations from the Live set: its menu says none yet",
@@ -146,9 +146,36 @@ Routine {
             m.fxParam(\delayTimeR).asString);
         ok.("and the knob shows it", ~effectsWidgets[\delayTimeR][\readout].string.contains("84"),
             ~effectsWidgets[\delayTimeR][\readout].string);
+        // Its tile names the variation after the effect's name, widened to
+        // fit it, and the dot says what moved since (2026-12-16).
+        label = { ~effectsTiles[\delay][\select].states[0][0] };
+        dot = { ~effectsTiles[\delay][\select].dot };
+        ok.("its tile names the variation: 'Dual Delay · short', no dot", (label.() == "Dual Delay · short") and: { dot.().not },
+            [label.(), dot.()].asString);
+        ok.("...the tile as wide as that needs, and the editor's menu says it too",
+            (~effectsTiles[\delay][\select].bounds.width > 182) and: { ~effectsTiles[\delay][\width].notNil }
+                and: { menu.items[0] == "short" },
+            [~effectsTiles[\delay][\select].bounds.width, menu.items[0]].asString);
+        m.setFxParam(\delayTimeR, 0.3);
+        tick.();
+        ok.("a setting moved since: the name stays, its dot by the switch, not in the name",
+            (label.() == "Dual Delay · short") and: { dot.() }, [label.(), dot.()].asString);
+        m.setFxParam(\delayTimeR, MegaSAFx.constrain(\delayTimeR, ~saFxVariations[\delay].detect { |v| v[0] == "short" }[1][\delayTimeR]));
+        tick.();
+        ok.("...put back where the variation has it: no dot", (label.() == "Dual Delay · short") and: { dot.().not },
+            [label.(), dot.()].asString);
+        m.randomizeFx(\delay);
+        tick.();
+        ok.("Random lets the name go", label.().beginsWith("Dual Delay").and(label.().contains("short").not), label.());
+        m.undoRandomFx(\delay);
+        tick.();
+        ok.("...and Undo random takes it back with the settings", label.() == "Dual Delay · short", label.());
         menu.valueAction_(menu.items.indexOfEqual("starting values"));
         tick.();
         ok.("'starting values' is the start again", m.fxEdited(\delay).not);
+        ok.("...and names no variation: 'Dual Delay', the tile back to its width",
+            (label.() == "Dual Delay") and: { m.device(\delay).variation.isNil } and: { ~effectsTiles[\delay][\width] == 182 },
+            [label.(), ~effectsTiles[\delay][\width]].asString);
     }.value;
 
     "== knobs write the model, the model paints the knobs ==".postln;
@@ -167,7 +194,7 @@ Routine {
         ok.(p[\name] ++ ": which reaches its chain", lastSet.(node, p[\name]) == m.fxParam(p[\name]),
             lastSet.(node, p[\name]).asString);
         ok.(p[\name] ++ ": the readout follows", w[\readout].string == ~effectsFormat.(p, want), w[\readout].string);
-        ok.(key ++ ": the tile marks the edit", ~effectsTiles[key][\select].states[0][0].contains("•"),
+        ok.(key ++ ": the tile marks the edit with its dot", ~effectsTiles[key][\select].dot,
             ~effectsTiles[key][\select].states[0][0]);
         m.setFxParam(p[\name], p[\spec].map(0.8));
         tick.();
@@ -193,7 +220,7 @@ Routine {
         m.resetFx(key);
         tick.();
         ok.(key ++ ": Live values clears the tile's mark",
-            ~effectsTiles[key][\select].states[0][0].contains("•").not);
+            ~effectsTiles[key][\select].dot.not);
     };
     // The starting chains' effects, then a Slicer's, put in for its menus
     // (the effects in no chain to begin with have no device here until then).
@@ -266,6 +293,47 @@ Routine {
             tick.();
             ok.("Reset puts every step back at 0", MegaSAFx.filterStepNames.every { |n| m.fxParam(n) == 0 });
         };
+    }.value;
+
+    // What does nothing as the settings stand, faded (MegaSAFx.idleSettings,
+    // 2026-12-16): the bar dimmed, the words pale; still set.
+    "== what does nothing now, faded ==".postln;
+    {
+        var w = { |n| ~effectsWidgets[n] };
+        // Qt gives a colour back in 8 bits: alike within a step of them.
+        var near = { |a, b| a.notNil and: { [\red, \green, \blue].every { |c| (a.perform(c) - b.perform(c)).abs < 0.006 } } };
+        var faded = { |n| w.(n) !? { |x| (x[\knob] !? { |k| k.dim == ~effectsIdleAlpha } ?? {
+            near.(x[\menu].stringColor, ~effectsFaded.(~gt[\ink])) }) and: { near.(x[\label].stringColor, ~effectsFaded.(~gt[\mute])) } } ? false };
+        var lively = { |n| w.(n) !? { |x| (x[\knob] !? { |k| k.dim == 1 } ?? { near.(x[\menu].stringColor, ~gt[\ink]) })
+            and: { near.(x[\label].stringColor, ~gt[\mute]) } } ? false };
+        ~effectsSelect.(\filter);
+        tick.();
+        ok.("the filter as it starts: Key Filter, LFO Rate and the steps' Sync faded; Frequency and LFO Sync not",
+            [\filterKeyFilter, \filterLfoHz, \filterStepSync, \filterStepAmount].every(faded)
+                and: { [\filterFreq, \filterLfoBeats, \filterKey, \filterStepKey].every(lively) },
+            [\filterKeyFilter, \filterLfoHz, \filterStepSync, \filterFreq].collect { |n| [n, faded.(n)] }.asString);
+        m.setFxParam(\filterLfoBeats, 0);
+        m.setFxParam(\filterKey, 4);
+        tick.();
+        ok.("LFO Sync Free and a key: LFO Rate and Key Filter come back", [\filterLfoHz, \filterKeyFilter].every(lively));
+        m.setFxParam(\filterStep2, 7);
+        m.setFxParam(\filterType, 1);
+        tick.();
+        ok.("a step drawn brings the steps' settings back; High-pass fades Morph",
+            [\filterStepSync, \filterStepAmount, \filterStepCount].every(lively) and: { faded.(\filterMorph) });
+        w.(\filterLfoHz)[\knob].valueAction_(0.8);
+        tick.();
+        ok.("a faded setting still sets", (m.fxParam(\filterLfoHz) - MegaSAFx.constrain(\filterLfoHz,
+            MegaSAFx.param(\filterLfoHz)[\spec].map(0.8))).abs < 1e-3, m.fxParam(\filterLfoHz).asString);
+        m.resetFx(\filter);
+        ~effectsSelect.(\shifter);
+        tick.();
+        m.setFxParam(\shifterMode, 1);
+        tick.();
+        ok.("Pitch Shift in FFT mode: Window and the spreads faded", [\shifterWindow, \shifterPitchSpread, \shifterTimeSpread].every(faded));
+        m.resetFx(\shifter);
+        tick.();
+        ok.("...back in PitchShift mode, not", [\shifterWindow, \shifterPitchSpread, \shifterTimeSpread].every(lively));
     }.value;
 
     "== the footswitches ==".postln;
@@ -353,10 +421,10 @@ Routine {
                 and: { ~effectsTiles[id][\select].sub.contains("editing") },
             [~effectsSelected, ~effectsWidgets.size].asString);
         items = ~effectsDeviceItems.(id);
-        ok.("⋯ for the last device of a chain: left, not right, each other chain, Remove, Random, Undo random (none drawn), Reset",
+        ok.("⋯ for the last device of a chain: left, not right, each other chain, Remove, Random, Undo (nothing to take back), Reset",
             shown.(items) == [["Move left", true], ["Move right", false], ["Move to the instrument chain", true],
                 ["Move to the drums chain", true], ["Move to the synth chain", true], ["Remove", true], ["Random", true],
-                ["Undo random", false], ["Reset", true], ["Copy diagnostics", true]],
+                ["Undo", false], ["Reset", true], ["Copy diagnostics", true]],
             shown.(items).asString);
         find.(items, "Move left")[\action].value;
         tick.();
@@ -719,7 +787,7 @@ Routine {
         m.setFxParam(\delayTimeR, 0.05);
         tick.();
         ok.("the first Delay's setting moved leaves the second's knobs alone", w[\readout].string == before, w[\readout].string);
-        ok.("...and marks the first Delay's tile", ~effectsTiles[\delay][\select].states[0][0].contains("•"));
+        ok.("...and marks the first Delay's tile", ~effectsTiles[\delay][\select].dot);
         ok.("its tile, its knobs and its Reset are tagged for the MIDI map, under its own id",
             ['sa.fxOn.delay2', 'sa.fx.delay2.delayTimeR', 'sa.fxReset.delay2'].every { |id|
                 ~mapTags.any { |e| (e[1] == id) and: { e[0].isClosed.not } } },
@@ -741,7 +809,7 @@ Routine {
         tick.();
         ok.("its setting moved from outside paints its knob (the device says so)", w[\readout].string == ~effectsFormat.(p, 0.4),
             w[\readout].string);
-        ok.("...and marks its tile", ~effectsTiles[\delay2][\select].states[0][0].contains("•"));
+        ok.("...and marks its tile", ~effectsTiles[\delay2][\select].dot);
         // Its type's variations are megalooper's presets for the type: a
         // further Delay has them too, and they move it alone.
         {
@@ -861,12 +929,22 @@ Routine {
             ok.("...a click draws the Delay's settings (Reset puts them back), and the editor shows them",
                 m.fxEdited(\delay) and: { shownMix.isNil or: { shownMix == ~effectsFormat.(MegaSAFx.param(\delayMix), m.fxParam(\delayMix)) } },
                 [m.fxEdited(\delay), shownMix, m.fxParam(\delayMix)].asString);
-            // Undo random beside it, lit while there is a draw to take back.
-            ok.("...Undo random is lit after it", ~effectsRandomBack.notNil and: { ~effectsRandomBack.enabled });
+            // Undo beside it, lit while there is a draw to take back.
+            ok.("...Undo is lit after it", ~effectsRandomBack.notNil and: { ~effectsRandomBack.enabled }
+                and: { ~effectsRandomBack.states[0][0] == "Undo" });
             ~effectsRandomBack.action.value(~effectsRandomBack);
             tick.();
             ok.("...and a click takes the draw back: the Delay as Reset left it, the button grey",
                 m.fxEdited(\delay).not and: { ~effectsRandomBack.enabled.not }, m.fxEdited(\delay).asString);
+            // Reset is taken back the same way (2026-12-16): one pressed by
+            // mistake, on stage or by a footswitch, costs nothing.
+            m.setFxParam(\delayMix, 0.4);
+            m.resetFx(\delay);
+            tick.();
+            ok.("Reset lights Undo, and Undo brings the settings before it back",
+                ~effectsRandomBack.enabled and: {
+                    ~effectsRandomBack.action.value(~effectsRandomBack); 0.15.wait;
+                    (m.fxParam(\delayMix) - 0.4).abs < 1e-6 });
             m.resetFx(\delay);
             tick.();
         }.value;

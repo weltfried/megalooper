@@ -327,6 +327,10 @@
 // status line under them. The behaviour is gui-presets.scd's, line for line
 // (~presetBarRows): only the widgets differ. Answers (menu:, edit:).
 //
+// With `split` true in `tips`, `edit` is two parts instead, for a pane
+// that places them apart: `row` (the name field and the buttons) and
+// `status` (the status line).
+//
 // `keep`, if given, puts Start with this at the end of the row, after
 // Delete: (which: \cutter, said: what the status line says once kept, tip:).
 // It keeps through ~keepPart (setup-model.scd), for the next start: the
@@ -408,19 +412,21 @@
                 ~presetRefreshList.(key);
                 ~presetSetStatus.(key, "Preset list rescanned.");
             }, t[\rescan] ? "Rescan the folder for presets added or removed outside megalooper.")
-        ).spacing_(8).margins_(0)),
-        edit: View().layout_(VLayout(
-            HLayout(*([
-                [field, stretch: 1],
-                ~presetWidget.(key, \saveButton, small.("Save new", 92, { ~presetSave.(key) }, t[\save])),
-                ~presetWidget.(key, \revertButton, small.("Revert", 64, { ~presetRevert.(key) },
-                    t[\revert] ? "Re-read the selected preset from disk, discarding every edit made since it was loaded.")),
-                ~presetWidget.(key, \deleteButton, small.("Delete", 92, { ~presetDelete.(key) },
-                    t[\delete] ? "Delete the selected preset. Click once to arm, again to confirm. What is playing is not touched."))
-            ] ++ keepRow)).spacing_(6).margins_(0),
-            status
-        ).spacing_(6).margins_(0))
-    )
+        ).spacing_(8).margins_(0))
+    ).putAll({ |row|
+        if(t[\split] == true) {
+            (row: View().layout_(row), status: status)
+        } {
+            (edit: View().layout_(VLayout(row, status).spacing_(6).margins_(0)))
+        }
+    }.value(HLayout(*([
+        [field, stretch: 1],
+        ~presetWidget.(key, \saveButton, small.("Save new", 92, { ~presetSave.(key) }, t[\save])),
+        ~presetWidget.(key, \revertButton, small.("Revert", 64, { ~presetRevert.(key) },
+            t[\revert] ? "Re-read the selected preset from disk, discarding every edit made since it was loaded.")),
+        ~presetWidget.(key, \deleteButton, small.("Delete", 92, { ~presetDelete.(key) },
+            t[\delete] ? "Delete the selected preset. Click once to arm, again to confirm. What is playing is not touched."))
+    ] ++ keepRow)).spacing_(6).margins_(0)))
 };
 // Both parts, one over the other.
 ~guiPresetBar = { |key, tips|

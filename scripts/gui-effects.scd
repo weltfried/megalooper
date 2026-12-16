@@ -28,6 +28,7 @@
 // knob itself all showing the same number.
 (
 ~effectsCellWidth = 150;    // one setting: its label and readout over its bar
+~effectsSlimHeight = 30;    // an empty chain's row: its + alone
 ~effectsPerRow = 7;
 ~effectsLabelWidth = 64;    // the preset bar's labels
 // The effect the editor shows. Survives a rebuild, so rebuilding the window
@@ -39,7 +40,7 @@
 ~effectsBlurbs = (
     shifter: "A pitch shifter: a hair of detune, mostly the grain of its window",
     delay: "Two delay taps with an LFO beside them, wandering the modulation",
-    filter: "An envelope wah: pick harder, the band goes up",
+    filter: "A wah your picking opens; an LFO and steps move it on the loop's grid",
     pitchLoop: "An octave-up voice and a reversed one beside the dry",
     echo: "A tape echo on the loop, synced to its tempo, ducking under it",
     saturator: "A drive with the lows driven hardest",
@@ -139,7 +140,9 @@
 ~definePresetFamily.(\saFx, (
     label:      "Sounds",
     caption:    "sound",
-    statusIdle: "Pick a sound to recall it · Save keeps every chain, every knob and each plugin's sound",
+    // The line under the header: how the blocks work, while nothing is said
+    // (the sound menu's tip says what a sound is).
+    statusIdle: "Click a block to edit it, its square to switch it on or off. Drag it to move it; the signal flows left to right.",
     dirKey:     \saFxPresetDir,
     names:      \soundNames,
     slug:       \fxPresetSlug,
@@ -192,6 +195,8 @@
         };
         // A lane shows its values and how many of them play (Steps).
         ~effectsLaneRefresh.();
+        // What does nothing now, faded.
+        ~effectsPaintIdle.();
     };
     id !? { ~effectsRefreshTile.(id) };
 };
@@ -210,11 +215,19 @@
         var title = ~effectsTitle.(key);
         var edited = (key != \bias) and: { m.notNil } and: { m.fxEdited(key) };
         var on = (dev !? { |d| d.on }) == true;
-        var label = title ++ if(edited) { " •" } { "" };
+        // A device named for a variation (MegaSA.setVariation) says it after
+        // its own name, and its dot (drawn by the switch, apart from the
+        // words) then says its settings moved since.
+        var variation = dev !? { |d| if(d.isPlugin) { nil } { d.variation } };
+        var moved = if(variation.notNil) { ~effectsVariationMoved.(dev) } { edited };
+        var label = title ++ (variation !? { |v| " · " ++ ~effectsShortName.(v) } ? "");
         var pc = if(~effectsHasTargets.(key)) { ~effectsProgram.(key) };
         var sub = ~effectsSwitchWords.(on, if(key == \bias) { ~effectsBiasState.() }, dev.notNil);
         if(tile.isClosed.not) {
             tile.states_([[label, ~gt[\ink], ~gt[\panel]], [label, ~gt[\onacc], ~gt[\fx]]]);
+            tile.dot_(moved);
+            // As wide as its name needs, a variation's too (the row scrolls).
+            ~effectsTileWidth.(tile, label) !? { |w| if(t[\width] != w) { t[\width] = w; tile.fixedWidth_(w) } };
             tile.value_(on.binaryValue);
             tile.border_(case { sel } { ~gt[\ink] } { on } { ~gt[\fx] } { ~gt[\line] });
             tile.sub_(sub ++ if(sel) { " · editing" } { "" } ++ (pc !? { |n| " · PC " ++ n } ? ""));
@@ -223,6 +236,22 @@
             tile.sw_(if(dev.isNil) { nil } { if(on) { "■" } { "□" } });
         };
     };
+};
+// A tile's width for `label`: 182 points, wider for a long one (a variation
+// named after the effect's), at most 340; past that its font gets smaller.
+~effectsTileWidth = { |tile, label|
+    ((label.bounds(tile.font).width + 24 + ("■".bounds(tile.swFont).width + 10) + LooperTile.dotRoom + 8).ceil.asInteger)
+        .clip(182, 340)
+};
+// A variation's name as a tile says it: 28 characters at most.
+~effectsShortName = { |name| if(name.size > 28) { name.keep(27) ++ "…" } { name } };
+// Whether a device's settings moved since the variation it is named for:
+// any setting the variation holds (as a setting holds it) that it is no
+// longer at. A variation no longer there moved nothing that can be told.
+~effectsVariationMoved = { |d|
+    var v = ((~saFxVariations !? { |all| all[d.type] }) ? []).detect { |x| x[0] == d.variation };
+    v.notNil and: { v[1].keys.any { |k|
+        d.settings.includesKey(k) and: { (d.param(k) - MegaSAFx.constrain(k, v[1][k])).abs > 1e-6 } } }
 };
 // A tile's line: "ON" or "off", and for a plugin what it is doing when that
 // is anything but open ("off · failed"); just that with no device at all.
@@ -238,6 +267,27 @@
         d.params.do { |p| ~effectsRefreshParam.(p[\name], d.param(p[\name]), ~effectsKeyOf.(d)) };
     };
     ~effectsTiles.keysDo { |k| ~effectsRefreshTile.(k) };
+};
+
+// ---- What does nothing now ---------------------------------------------------
+// The settings of the device shown that do nothing as its settings stand
+// (MegaSAFx.idleSettings: LFO Rate while the LFO is synced, Morph but with
+// Type Morph...), faded as the Grains pane fades what its engine does not
+// read: the bar dimmed, the words and a menu's text pale. They still set.
+~effectsIdleAlpha = 0.3;
+~effectsFaded = { |c| ~gt[\bg].blend(c, 0.4) };
+~effectsPaintIdle = {
+    var d = ~effectsDeviceOf.(~effectsSelected), idle, open = { |v| v.notNil and: { v.isClosed.not } };
+    if(d.notNil and: { d.isPlugin.not }) {
+        idle = MegaSAFx.idleSettings(d.type, d.settings);
+        ~effectsWidgets.keysValuesDo { |k, w|
+            var off = idle.includes(k);
+            if(open.(w[\knob])) { w[\knob].dim_(if(off) { ~effectsIdleAlpha } { 1 }) };
+            if(open.(w[\menu])) { w[\menu].stringColor_(if(off) { ~effectsFaded.(~gt[\ink]) } { ~gt[\ink] }) };
+            if(open.(w[\readout])) { w[\readout].stringColor_(if(off) { ~effectsFaded.(~gt[\ink]) } { ~gt[\ink] }) };
+            if(open.(w[\label])) { w[\label].stringColor_(if(off) { ~effectsFaded.(~gt[\mute]) } { ~gt[\mute] }) };
+        };
+    };
 };
 
 // ---- A lane ------------------------------------------------------------------
@@ -275,8 +325,11 @@
                 Pen.addRect(Rect(x + 2, if(v > 0) { zero - bh } { zero }, w - 3, bh.abs));
                 Pen.fill;
             };
-            Pen.stringCenteredIn(if(v > 0) { "+" ++ v } { v.asString }, Rect(x + 2, 0, w - 3, 14),
-                ~guiMono.(10), if(inCount) { ~gt[\ink] } { ~gt[\mute] });
+            // A value only where a step is off 0: sixteen zeros were noise.
+            if(v != 0) {
+                Pen.stringCenteredIn(if(v > 0) { "+" ++ v } { v.asString }, Rect(x + 2, 0, w - 3, 14),
+                    ~guiMono.(10), if(inCount) { ~gt[\ink] } { ~gt[\mute] });
+            };
         };
         Pen.fillColor = ~gt[\line];
         Pen.addRect(Rect(0, zero, w * rows.size, 1));
@@ -312,6 +365,69 @@
     view
 };
 
+// ---- Sections ------------------------------------------------------------------
+// A type's settings in its sections (MegaSAFx.sectionsOf), as lines: each
+// section its caption (its title, as the chains' rows are captioned), then
+// its settings. A section goes on the first line with room for it: at most
+// ~effectsPerRow settings and two sections to a line, or three sections in
+// one place fewer, so a short one (the filter's Out) sits beside an earlier
+// one. A section wider than a line has lines of its own, its caption on the
+// first (the manual's narrow panels: four to a row). A lane is drawn under
+// the line of the section holding its count (the filter's Steps).
+~effectsCaptionWidth = 92;
+~effectsSectionRows = { |sections, params, key|
+    var cap = ~effectsPerRow, lines = List.new, byName = IdentityDictionary.new, rows = List.new;
+    var fits = { |line, size|
+        var cells = line[\secs].collect { |x| x[1].size }.sum + size, n = line[\secs].size + 1;
+        line[\open] and: { ((cells <= cap) and: { n <= 2 }) or: { (cells <= (cap - 1)) and: { n == 3 } } }
+    };
+    params.do { |p| byName.put(p[\name], p) };
+    sections.do { |sec|
+        var ps = sec[1].collect { |n| byName[n] }.reject(_.isNil), home;
+        // Each line also knows the sections that end on it (`ends`, their
+        // settings' names): a lane goes under the last line of its section.
+        if(ps.size <= cap) {
+            home = lines.detect { |line| fits.(line, ps.size) };
+            if(home.isNil) { lines.add((secs: List[[sec[0], ps]], open: true, ends: List.newFrom(sec[1]))) } {
+                home[\secs].add([sec[0], ps]);
+                home[\ends].addAll(sec[1]);
+            };
+        } {
+            ps.clump(cap).do { |chunk, i, n|
+                lines.add((secs: List[[if(i == 0) { sec[0] } { "" }, chunk]], open: false,
+                    ends: if(i == ((ps.size / cap).roundUp - 1)) { List.newFrom(sec[1]) } { List.new }));
+            };
+        };
+    };
+    lines.do { |line|
+        var items = line[\secs].collect { |x, i|
+            var text = ~guiCaption.(x[0].toUpper), caption = VLayout(text, nil).margins_(0);
+            // The first caption in the column the chains' are in; a second
+            // one on a line just as wide as its words, after a gap.
+            (if(i == 0) { [View().fixedWidth_(~effectsCaptionWidth).layout_(caption)] }
+                { [View().fixedWidth_(12), View().fixedWidth_((x[0].toUpper.bounds(text.font).width + 6).ceil).layout_(caption)] })
+                ++ x[1].collect { |p| ~effectsKnobCell.(p, key) }
+        }.flatten(1);
+        rows.add(HLayout(*(items ++ [nil])).spacing_(24).margins_(0));
+        // The lane whose count is in a section ending on this line, under it.
+        rows.addAll(~effectsLaneRowsOf.(params, key, line[\ends].asArray));
+    };
+    rows.asArray
+};
+// The lanes among `params` (rows with a `lane`), as rows: each its strip
+// beside its title. With `names`, only those whose count is one of them.
+~effectsLaneRowsOf = { |params, key, names|
+    params.select { |p| p[\lane].notNil }.collect { |p| p[\lane] }.asSet.asArray.sort.select { |lane|
+        names.isNil or: { names.includes(MegaSAFx.laneCount(lane)) }
+    }.collect { |lane|
+        HLayout(
+            View().fixedWidth_(~effectsCaptionWidth).layout_(VLayout(~guiText.(MegaSAFx.laneTitle(lane), 13, ~gt[\mute]), nil).margins_(0)),
+            ~effectsLaneView.(key, params.select { |p| p[\lane] == lane }),
+            nil
+        ).spacing_(24).margins_(0)
+    }
+};
+
 // ---- Builders -------------------------------------------------------------
 // One setting of the device `id` (by default the setting's own effect's
 // default device): the label and the readout over a bar in the effects'
@@ -327,6 +443,7 @@
     var drive = { |verb, value, direct|
         if(target.notNil) { ~controlDo.(target, verb, value, \gui) } { ~megaSA !? { |mm| mm.setParam(dev, p[\name], direct) } } };
     var readout = ~guiMonoText.(~effectsFormat.(p, val), 13, ~gt[\ink]).align_(\right);
+    var name = ~guiText.(p[\label], 13, ~gt[\mute]).toolTip_(p[\tip]);
     var control;
     if(p[\choices].notNil) {
         // A choice (the echo's synced divisions) is a menu: a bar between
@@ -336,7 +453,7 @@
             .items_(p[\choices].collect { |pair| pair[1] })
             .value_(p[\choices].collect { |pair| pair[0] }.indexIn(val))
             .action_({ |menu| drive.(\set, menu.value, p[\choices][menu.value][0]) });
-        ~effectsWidgets.put(p[\name], (menu: control, readout: readout, param: p));
+        ~effectsWidgets.put(p[\name], (menu: control, readout: readout, label: name, param: p));
     } {
         control = ~guiBar.(\fx, 14)
             .origin_(if(p[\centered] == true) { 0.5 } { 0 })
@@ -356,13 +473,13 @@
                 ~megaSA !? { |mm| mm.param(dev, p[\name]) !? { |v| k.value = ~effectsUnmap.(p, v) } };
                 nil
             });
-        ~effectsWidgets.put(p[\name], (knob: control, readout: readout, param: p));
+        ~effectsWidgets.put(p[\name], (knob: control, readout: readout, label: name, param: p));
     };
     // Either way, its tooltip ends with what drives it in the MIDI map.
     if(~effectsHasTargets.(dev)) { ~mapTag.(control, ~effectsParamTarget.(dev, p[\name]), p[\tip]) } {
         control.toolTip_(p[\tip]) };
     View().fixedWidth_(~effectsCellWidth).layout_(VLayout(
-        HLayout(~guiText.(p[\label], 13, ~gt[\mute]).toolTip_(p[\tip]), nil, readout).margins_(0),
+        HLayout(name, nil, readout).margins_(0),
         control
     ).margins_(0).spacing_(4))
 };
@@ -525,7 +642,7 @@
         dev = ~effectsDeviceOf.(\bias);
         view.layout_(VLayout(*([
             HLayout(
-                ~guiText.(~effectsTitle.(\bias) ++ " ·", 16, nil, true).minWidth_(150),
+                ~guiText.(~effectsTitle.(\bias), 16, nil, true).minWidth_(150),
                 ~guiText.(if(~effectsPluginWord.() == "Bias FX") { ~effectsBlurbs[\bias] } {
                     "A plugin: its controls are in its own window." }, 13, ~gt[\mute]),
                 nil
@@ -548,7 +665,7 @@
         // A further plugin's page: what it is doing, and its own window.
         view.layout_(VLayout(
             HLayout(
-                ~guiText.(dev.name ++ " ·", 16, nil, true).minWidth_(150),
+                ~guiText.(dev.name, 16, nil, true).minWidth_(150),
                 ~guiText.("A plugin: its controls are in its own window.", 13, ~gt[\mute]),
                 nil
             ).spacing_(30).margins_(0),
@@ -565,17 +682,10 @@
       } {
         params = dev !? { |d| d.params } ? [];
         ~effectsLaneViews = ();
-        rows = params.reject { |p| p[\lane].notNil }.clump(~effectsPerRow).collect { |row|
-            HLayout(*(row.collect { |p| ~effectsKnobCell.(p, key) } ++ [nil])).spacing_(30).margins_(0)
-        };
-        // A lane's values under the knobs, one strip (the filter's steps).
-        params.select { |p| p[\lane].notNil }.collect { |p| p[\lane] }.asSet.asArray.sort.do { |lane|
-            var laneRows = params.select { |p| p[\lane] == lane };
-            rows = rows.add(HLayout(
-                VLayout(~guiText.(MegaSAFx.laneTitle(lane), 13, ~gt[\mute]), nil).margins_(0),
-                ~effectsLaneView.(key, laneRows),
-                nil
-            ).spacing_(14).margins_(0));
+        rows = (dev !? { |d| MegaSAFx.sectionsOf(d.type) }) !? { |sections| ~effectsSectionRows.(sections, params, key) } ?? {
+            params.reject { |p| p[\lane].notNil }.clump(~effectsPerRow).collect { |row|
+                HLayout(*(row.collect { |p| ~effectsKnobCell.(p, key) } ++ [nil])).spacing_(30).margins_(0)
+            } ++ ~effectsLaneRowsOf.(params, key, nil)
         };
         reset = small.("Reset", 104, {
             if(~effectsHasTargets.(key)) { ~controlDo.(("sa.fxReset." ++ key).asSymbol, \press, nil, \gui) }
@@ -591,25 +701,27 @@
                 { ~megaSA !? { |mm| mm.randomizeFx(key) } } });
         tip = "Every setting of this effect at a random value, to try out sounds.\n"
             "The levels it ends on (Output, the filter's Makeup) stay where they are.\n"
-            "Undo random takes a draw back; Reset puts the starting values back;\n"
+            "Undo takes a draw back; Reset puts the starting values back;\n"
             "Save variation keeps one you like.";
         if(~effectsHasTargets.(key)) { ~mapTag.(random, ("sa.fxRandom." ++ key).asSymbol, tip) } { random.toolTip_(tip) };
-        // And its way back: the settings before the last Random (MegaSA.undoRandomFx),
-        // as many draws back as were made, up to 16.
-        back = small.("Undo random", 120, { ~megaSA !? { |mm| mm.undoRandomFx(key) } },
-            "The settings this effect had before its last Random, back, a setting moved\n"
-            "by hand since too. Again for the draw before; up to 16.");
+        // And its way back: the settings before the last Random or Reset
+        // (MegaSA.undoRandomFx), as many back as were made, up to 16.
+        back = small.("Undo", 80, { ~megaSA !? { |mm| mm.undoRandomFx(key) } },
+            "The settings this effect had before its last Random or Reset, back, a\n"
+            "setting moved by hand since too. Again for the one before; up to 16.");
         ~effectsRandomBack = back;
         ~effectsRandomBackKey = key;
         ~effectsPaintRandomBack.();
         view.layout_(VLayout(*([
             HLayout(*([
-                ~guiText.(~effectsTitle.(key) ++ " ·", 16, nil, true),
-                ~guiText.(dev !? { |d| ~effectsBlurbs[d.type] } ? "", 13, ~gt[\mute]),
-                nil,
-                random, back, reset
+                ~guiText.(~effectsTitle.(key), 16, nil, true),
+                // The blurb takes the room up to the buttons, on one line.
+                [~guiText.(dev !? { |d| ~effectsBlurbs[d.type] } ? "", 13, ~gt[\mute]), stretch: 1],
+                random, back, View().fixedWidth_(16), reset
             ])).spacing_(14).margins_(0)
-        ] ++ (dev !? { |d| [~effectsVariationRow.(key, d, small)] } ? []) ++ rows ++ [nil])).margins_(0).spacing_(10));
+        ] ++ (dev !? { |d| [~effectsVariationRow.(key, d, small)] } ? []) ++ rows ++ [nil])).margins_(0).spacing_(6));
+        // What does nothing as its settings stand, faded from the start.
+        ~effectsPaintIdle.();
       };
     };
     view
@@ -637,7 +749,7 @@
         .toolTip_("This effect's variations: the ones megalooper ships ('starting values'\n"
             "is where these bars start; one moves only the settings its rack drove),\n"
             "then yours (every setting). Delete removes one of yours.")
-        .items_([if(list.isEmpty) { "No variations yet" } { "Variation…" }] ++ picks.collect { |x| x[0] })
+        .items_([dev.variation ?? { if(list.isEmpty) { "No variations yet" } { "Variation…" } }] ++ picks.collect { |x| x[0] })
         .action_({ |mn|
             var pick = if(mn.value > 0) { picks[mn.value - 1] };
             case
@@ -646,7 +758,7 @@
                 ~saApplyVariation.(key, pick[2]);
                 field.string_(pick[2]);
                 refresh.();
-                mn.items = ["Recalled: " ++ pick[2]] ++ picks.collect { |x| x[0] };
+                mn.items = [pick[2]] ++ picks.collect { |x| x[0] };
                 mn.value = 0;
             }
             { pick[1] == \delete } {
@@ -680,6 +792,11 @@
                 nil
             }
         });
+    // Empty, it says what goes there (Qt's grey hint, as the sound bar's).
+    field.setProperty(\placeholderText, "a name for these settings");
+    // A variation of yours this device is named for: its name ready, so
+    // Save variation replaces it.
+    if(own.any { |v| v[0] == dev.variation }) { field.string_(dev.variation) };
     save = small.("Save variation", 130, {
         var name = field.string.stripWhiteSpace;
         ~saSaveVariation.(dev.id, name, { |ok, why|
@@ -697,6 +814,7 @@
     ~effectsVariationField = field;
     ~effectsVariationSave = save;
     ~effectsVariationMenu = menu;
+    refresh.();
     HLayout(menu, field, save, nil).spacing_(14).margins_(0)
 };
 
@@ -766,6 +884,8 @@
         if(t.isClosed.not and: { status != ~effectsStatusPainted }) {
             ~effectsStatusPainted = status;
             t.string_(status[0]).stringColor_(if(status[1]) { ~gt[\rec] } { ~gt[\mute] });
+            // Nothing to say, it takes no height: the editor has it.
+            t.visible_(status[0].notEmpty);
         };
     };
 };
@@ -849,13 +969,13 @@
             action: { ~effectsScan.() })
     ]
 };
-// Undo random lit while the effect shown has a draw to take back.
+// Undo lit while the effect shown has a Random or a Reset to take back.
 ~effectsPaintRandomBack = {
     var b = ~effectsRandomBack, n;
     if(b.notNil and: { b.isClosed.not }) {
         n = ~megaSA !? { |m| m.randomBackCount(~effectsRandomBackKey) } ? 0;
         b.enabled_(n > 0);
-        b.states_([["Undo random", if(n > 0) { ~gt[\ink] } { ~gt[\mute] }, ~gt[\panel]]]);
+        b.states_([["Undo", if(n > 0) { ~gt[\ink] } { ~gt[\mute] }, ~gt[\panel]]]);
     };
 };
 
@@ -881,7 +1001,7 @@
         } {
             [(label: "Random", section: \device, enabled: true,
                 action: { ~controlDo.(("sa.fxRandom." ++ d.id).asSymbol, \press, nil, \gui) }),
-                (label: "Undo random", section: \device, enabled: m.randomBackCount(d.id) > 0,
+                (label: "Undo", section: \device, enabled: m.randomBackCount(d.id) > 0,
                     action: { m.undoRandomFx(d.id) }),
                 (label: "Reset", section: \device, enabled: true,
                     action: { ~controlDo.(("sa.fxReset." ++ d.id).asSymbol, \press, nil, \gui) })]
@@ -920,9 +1040,9 @@
         }.defer
     });
 };
-~effectsPlusTile = { |track|
+~effectsPlusTile = { |track, slim = false|
     var tile = LooperTile().states_([["+", ~gt[\ink], ~gt[\panel]]]).border_(~gt[\line]).cycles_(false)
-        .font_(~guiSans.(20, true)).fixedSize_(Size(44, 58))
+        .font_(~guiSans.(if(slim) { 16 } { 20 }, true)).fixedSize_(Size(44, if(slim) { ~effectsSlimHeight } { 58 }))
         .toolTip_("Add an effect or a plugin at the end of the " ++ MegaSASound.trackLabel(track) ++ " chain.\n"
             "⋯, above, moves or removes the one being edited; Backspace removes it too. Cmd+Z undoes.")
         .action_({ ~effectsShowMenu.(~effectsAddItems.(track)) });
@@ -1094,9 +1214,15 @@
         ~effectsGaps[track] = gaps;
         // (Its own background: a scroll view's canvas else takes Qt's, whatever the theme.)
         row = View().background_(~gt[\bg]).layout_(HLayout(*(
-            tiles.collect { |t, i| [gaps[i], t] }.flatten(1) ++ [gaps.last, ~effectsPlusTile.(track), nil]
+            tiles.collect { |t, i| [gaps[i], t] }.flatten(1) ++ [gaps.last, ~effectsPlusTile.(track, tiles.isEmpty), nil]
         )).spacing_(6).margins_(0));
-        ~effectsRowHolders[track] !? { |h| if(h.isClosed.not) { h.canvas_(row) } };
+        // An empty chain is a slim line, its + alone: the editor gets the
+        // room (two empty chains took 160 points of it). A block dragged
+        // onto it still lands there (~effectsDropAt reads the row's bounds).
+        ~effectsRowHolders[track] !? { |h| if(h.isClosed.not) {
+            h.fixedHeight_(if(tiles.isEmpty) { ~effectsSlimHeight + 4 } { 58 + 14 });
+            h.canvas_(row)
+        } };
     };
     m.devices.select { |d| d.id != d.type }.do { |d|
         ~guiController.(\effectsDevices, d)
@@ -1191,7 +1317,9 @@
                 "so \"Warm Wah\" saves as warm-wah.json, in your megalooper folder.",
             save: "Write every chain and every setting to sa/sounds/<name>.json in your megalooper\n"
                 "folder, and each plugin's sound beside it if the loop is stopped (else the\n"
-                "one last kept). 'Overwrite' asks for a second click."
+                "one last kept). 'Overwrite' asks for a second click.",
+            // The name and its buttons on the header's line, the status under it.
+            split: true
         ));
         ~effectsKeepButton = LooperTile().states_([["Start with this", ~gt[\ink], ~gt[\panel]]]).border_(~gt[\line])
             .cycles_(false).font_(~guiSans.(14)).fixedSize_(Size(140, 30))
@@ -1238,11 +1366,13 @@
         pane.layout_(VLayout(
             ~guiBand.(\fx),
             View().layout_(VLayout(
+                // One line: the title, the sounds (menu, name, Save new, Revert,
+                // Delete), the device's ⋯ and Start with this; the status line
+                // under it says how the blocks work while nothing else is said.
                 HLayout(
                     ~guiTitle.("Effects", 26),
-                    [~guiHelp.(~guiLabel.("Click a block to edit it, its square to switch it on or off. Drag it to move it. "
-                        "Signal flows left to right.", 14)), stretch: 1],
-                    preset[\menu].fixedWidth_(340),
+                    preset[\menu].fixedWidth_(300),
+                    [preset[\row].minWidth_(330), stretch: 1],
                     ~effectsRecoverButton,
                     ~effectsMoreButton = LooperTile().states_([["⋯", ~gt[\ink], ~gt[\panel]]]).border_(~gt[\line])
                         .cycles_(false).font_(~guiSans.(18, true)).fixedSize_(Size(44, 30))
@@ -1250,10 +1380,10 @@
                         .action_({ ~effectsShowMenu.(~effectsDeviceItems.(~effectsSelected)) }),
                     ~effectsKeepButton
                 ).spacing_(16).margins_(0),
-                preset[\edit],
+                preset[\status],
                 // ---- the chains ------------------------------------------------
                 VLayout(*~effectsTracks.().collect { |t| rowOf.(t, ~effectsRowCaptions[t]) }).spacing_(10).margins_(0),
-                ~effectsStatusText = ~guiMonoText.("", 12, ~gt[\mute]),
+                ~effectsStatusText = ~guiMonoText.("", 12, ~gt[\mute]).visible_(false),
                 // ---- the editor --------------------------------------------------
                 ~effectsEditorHolder = View().layout_(VLayout().margins_([0, 4, 0, 0])),
                 nil
@@ -1299,6 +1429,18 @@
                     if(id == ~effectsSelected) { { ~effectsLaneRefresh.() }.defer }
                 })
                 .put(\fxRandom, { |obj, what, id| { ~effectsPaintRandomBack.() }.defer })
+                // A device named for a variation, or no longer: its tile.
+                .put(\fxVariation, { |obj, what, id, name|
+                    {
+                        ~effectsRefreshTile.(id);
+                        // The editor's menu, if it shows that device, says it too.
+                        if(id == ~effectsSelected) { ~effectsVariationMenu !? { |mn| if(mn.isClosed.not) {
+                            mn.items = [name ?? { if(mn.items.size > 1) { "Variation…" } { "No variations yet" } }]
+                                ++ mn.items.drop(1);
+                            mn.value = 0;
+                        } } };
+                    }.defer
+                })
                 // A chain edit: the rows again, once per burst, at the next
                 // AppClock tick (defer would run at once on AppClock or the
                 // interpreter's thread, where the IDE's edits come from).

@@ -26,6 +26,8 @@
 //   name          a String
 //   on            a Boolean
 //   settings      name -> number, every setting of its type (built-ins)
+//   variation     the variation those settings were last set to, a String,
+//                 or none (built-ins; MegaSADevice.variation)
 //   layout        [ins, outs] (a plugin)
 //   plugin        what the plugin is: a Dictionary, or the text it had in
 //                 the file (a plugin)
@@ -168,7 +170,7 @@ MegaSASound {
 
     *prDevice { |d, track, index, seen, notes|
         var where = "device " ++ (index + 1) ++ " of the " ++ this.trackLabel(track) ++ " chain", id, type, spec, extras = List.new;
-        var known = ["id", "type", "name", "on", "settings", "layout", "plugin", "state"];
+        var known = ["id", "type", "name", "on", "settings", "variation", "layout", "plugin", "state"];
         if(d.isKindOf(MegaJsonObject).not) { notes.add(where ++ " is left out: it is no object"); ^nil };
         id = d.at("id");
         type = d.at("type");
@@ -193,8 +195,10 @@ MegaSASound {
                 spec.put(\state, pair[0]);
                 spec.put(\stateExtras, pair[1]);
             };
-            // A plugin has no settings of megalooper's yet: one written here is kept.
+            // A plugin has no settings of megalooper's yet, nor variations: what
+            // is written here is kept.
             d.rawAt("settings") !? { |raw| extras.add(["settings", raw]) };
+            d.rawAt("variation") !? { |raw| extras.add(["variation", raw]) };
         }
         { MegaSAFx.type(type).isNil } {
             // A type this build has not: the whole device as it came.
@@ -203,6 +207,11 @@ MegaSASound {
         }
         {
             this.prSettings(d.at("settings"), spec, notes);
+            // The variation it was, a name; anything else none, and said.
+            d.at("variation") !? { |v|
+                if(v.isString and: { v.stripWhiteSpace.notEmpty }) { spec.put(\variation, v) } {
+                    notes.add(id ++ ": its variation is no name: none") };
+            };
             [["layout", d.rawAt("layout")], ["plugin", d.rawAt("plugin")], ["state", d.rawAt("state")]].do { |pair|
                 pair[1] !? { extras.add(pair) } };
         };
@@ -356,6 +365,7 @@ MegaSASound {
             parts.add("\"settings\": {" ++ (names.collect { |n| j.(n) ++ ": " ++ this.class.number(settings[n]) }
                 ++ (d[\settingsExtras] ? []).collect { |pair| j.(pair[0]) ++ ": " ++ pair[1] }).join(", ") ++ "}");
         };
+        d[\variation] !? { |v| parts.add("\"variation\": " ++ j.(v)) };
         (d[\extras] ? []).do { |pair| parts.add(j.(pair[0]) ++ ": " ++ pair[1]) };
         ^"{" ++ parts.join(", ") ++ "}"
     }

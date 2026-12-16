@@ -441,7 +441,11 @@
         entry = [nm, d.settings.copy, true];
         at = list.detectIndex { |v| v[0] == nm };
         own.put(d.type, if(at.notNil) { list.copy.put(at, entry) } { list ++ [entry] });
-        ~saWriteOwnVariations.(own, { |ok, why| action.value(ok, if(ok) { if(at.notNil) { \replaced } { \saved } } { why }) });
+        ~saWriteOwnVariations.(own, { |ok, why|
+            // Saved, its settings are that variation: its tile names it.
+            if(ok) { ~megaSA !? { |m| m.setVariation(d.id, nm) } };
+            action.value(ok, if(ok) { if(at.notNil) { \replaced } { \saved } } { why })
+        });
     };
 };
 // Delete one of your variations of `type`. `action` gets (ok, why).
@@ -450,10 +454,17 @@
     var list = (own[type] ? []).asArray;
     if(list.any { |v| v[0] == name }.not) { action.value(false, "there is no variation of yours called '" ++ name ++ "'") } {
         own.put(type, list.reject { |v| v[0] == name });
-        ~saWriteOwnVariations.(own, action);
+        ~saWriteOwnVariations.(own, { |ok, why|
+            // Gone, it names no device any more.
+            if(ok) { ~megaSA !? { |m| m.devices.do { |d|
+                if((d.type == type) and: { d.variation == name }) { m.setVariation(d.id, nil) } } } };
+            action.value(ok, why)
+        });
     };
 };
 ~saFxVariations = ~saLoadFxVariations.();
+// The shipped variation every type has that is its starting values.
+~saStartingVariation = "starting values";
 
 // Put one device's settings where a variation of its type has them; the
 // switches and every setting the rack does not drive stay. `id` is the
@@ -465,6 +476,9 @@
     var found = device !? { |d| (~saFxVariations[d.type] ? []).detect { |v| v[0] == name } };
     if(found.isNil) { false } {
         found[1].keysValuesDo { |setting, x| ~megaSA.setParam(id, setting, x) };
+        // Its tile names it from now (MegaSA.setVariation); the starting
+        // values are no variation to name.
+        ~megaSA.setVariation(id, if(name == ~saStartingVariation) { nil } { name });
         true
     }
 };

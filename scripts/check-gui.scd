@@ -567,7 +567,7 @@ s.waitForBoot {
         ~ok.("the knob moves the model",
             (m.fxParam(\filterFreq) - MegaSAFx.param(\filterFreq)[\spec].map(0.5)).abs < 0.01,
             m.fxParam(\filterFreq).asString);
-        ~ok.("the tile marks the edit", ~effectsTiles[\filter][\select].string.contains("•"),
+        ~ok.("the tile marks the edit", ~effectsTiles[\filter][\select].dot,
             ~effectsTiles[\filter][\select].string);
         slug = m.saveSound(tmp, "Check GUI");
         2.0.wait;   // the plugin writes its state, then the file is moved into place
@@ -575,7 +575,7 @@ s.waitForBoot {
         ~ok.("and the plugin's own state beside it", (tmp +/+ "check-gui.states" +/+ "*").pathMatch.notEmpty);
         m.resetFx(\filter); 0.3.wait;
         ~ok.("Reset puts the effect back", m.fxEdited(\filter).not);
-        ~ok.("and clears the tile's mark", ~effectsTiles[\filter][\select].string.contains("•").not);
+        ~ok.("and clears the tile's mark", ~effectsTiles[\filter][\select].dot.not);
         ~ok.("the sound recalls the edit", (m.loadSound(tmp, "check-gui") == true)
             and: { (m.fxParam(\filterFreq) - MegaSAFx.param(\filterFreq)[\spec].map(0.5)).abs < 0.01 });
         3.0.wait;   // the plugin's state load, with the guitar muted around it

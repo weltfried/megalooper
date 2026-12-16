@@ -492,11 +492,13 @@ protect {
     ~tEq.("...the echo's note values are its divisions", { act.('sa.fx.echoBeatsL', [\position, 0]); sa.fxParam(\echoBeatsL) }.value,
         0.0625);
     got = heard.(sa, { act.('sa.fxReset.filter', [\fire]) });
-    ~tAssert.("Live values puts every setting of the effect back, each through setFxParam",
+    // (And, since Undo takes a Reset back, how many it can: \fxRandom once.)
+    ~tAssert.("Live values puts every setting of the effect back, each through setFxParam, and Undo can take it back",
         MegaSAFx.paramsOf(\filter).every { |q| sa.fxParam(q[\name]) == q[\spec].default }
             and: { got.count { |x| x[0] == \fxParam } == MegaSAFx.paramsOf(\filter).size }
             and: { got.count { |x| x[0] == \fxSetting } == MegaSAFx.paramsOf(\filter).size }
-            and: { got.every { |x| #[\fxParam, \fxSetting].includes(x[0]) } },
+            and: { got.count { |x| x[0] == \fxRandom } == 1 }
+            and: { got.every { |x| #[\fxParam, \fxSetting, \fxRandom].includes(x[0]) } },
         got.asString);
     got = heard.(sa, { act.('sa.level.drums', [\position, 0.5]) });
     ~tAssert.("a strip's level: halfway is -27 dB, set as an amplitude, as its slider sets it",

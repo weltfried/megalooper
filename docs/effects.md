@@ -35,12 +35,26 @@ setting it has.
   or bars.
 - **Random** sets every setting at random but the output levels and the
   Envelope Filter's Makeup, so a new sound comes out about as loud.
-  **Undo random** takes a draw back, settings you moved since included,
-  then the one before, up to 16; **Reset** puts the defaults back.
+  **Undo** takes a draw back, settings you moved since included, then the
+  one before, up to 16; **Reset** puts the defaults back, and Undo takes a
+  Reset back too, so one pressed by mistake costs nothing.
 - **Variations.** The menu under an effect's title recalls settings kept
   under a name, and **Save variation** keeps yours. A variation is one
   effect's settings; a sound is all the chains. [A variation or a
   sound?](standalone.md#a-variation-or-a-sound) says which to use when.
+  Recalled or saved, a variation names the effect's block in the chain:
+  *Envelope Filter · My Variation*. The dot beside its switch then says
+  you have moved a setting since; put back, the dot goes. Reset, Random and *starting
+  values* take the name away, and Undo brings it back. A sound
+  keeps it, Start with this too.
+- **Sections.** An effect with more than a row of settings groups them
+  under titles: the Envelope Filter's Filter, Envelope, LFO, Steps and Out,
+  the Pitch Loops' two voices, the EQ's bands.
+- **Faded settings** do nothing as the others stand: the Envelope
+  Filter's LFO Rate while LFO Sync is not Free, its Morph but with Type
+  Morph, a Key Filter while the effect hears itself, Pitch Shift's Window
+  in FFT mode, a synced Tremolo's Rate. They still set, so the sound is
+  ready when you switch.
 - **Feedback** stops at 90 % on every effect that has it, and what goes
   round is softened or filtered, so nothing can run away.
 - **Footswitches.** In MIDI MAP mode, map a switch on your controller to

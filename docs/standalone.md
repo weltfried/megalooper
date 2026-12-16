@@ -56,7 +56,7 @@ Each chain is a row of tiles, played left to right.
 | Move or remove it by menu | Click its tile, then press **⋯**. Backspace removes it too |
 | Put a setting back to its default | Double-click it, or **Reset** for the whole effect |
 | Keep an effect's settings | Type a name beside **Save variation**, under the effect's title, and press it. The variation holds every setting, and the menu beside it lists it for every effect of that type (both Delays, say). The same name again replaces it; **Delete:** in the menu removes it |
-| Try out a random sound | **Random** beside Reset: every setting at a random value. **Undo random** takes the draw back (again for the one before); **Reset** brings the starting values back |
+| Try out a random sound | **Random** beside Reset: every setting at a random value. **Undo** takes the draw back (again for the one before); **Reset** brings the starting values back, and Undo takes that back too |
 | Undo an edit | Cmd+Z. Shift+Cmd+Z redoes |
 
 Edits are safe while a loop plays: the chain cross-fades to its new order.
@@ -86,8 +86,9 @@ and setting, and each plugin's own state.
   effect it adds comes in on or off as saved.
 - **Start with this** makes this sound the one megalooper starts with, every
   switch included. A dot on **Start with this** means something is not kept
-  yet. A dot after an effect's name means one of its settings is off its
-  starting value.
+  yet. A dot beside an effect's switch square means one of its settings is
+  off its starting value; on an effect named for a variation (*Envelope
+  Filter · My Variation*), off that variation.
 - **While a loop plays, a plugin's own sound is not written.** Writing it
   would silence the plugin for a moment. megalooper keeps the chains and says
   so; stop the loop and press again to keep the plugin's sound too.
@@ -110,7 +111,7 @@ effect's settings. A sound is everything on the FX view.
 | Where it applies | Any effect of its type: a Dual Delay variation is in both Delays' menus | All the chains at once |
 | On and off | Leaves the effect on or off as it was | Leaves the switches as they are; an effect the sound adds comes in as saved. **Start with this** keeps every switch for the next start |
 | Plugins | Built-in effects only. A plugin keeps its own presets in its window | Holds each plugin's state |
-| Saved and recalled | **Save variation** and the menu under the effect's title | The bar above the chains |
+| Saved and recalled | **Save variation** and the menu under the effect's title; the effect's block names the one it was set to | The bar above the chains |
 | Kept in | `sa/fx-variations.json` | `sa/sounds/`, one file per sound |
 
 **Use a variation** for a setting of one effect you want to reach for again,

@@ -93,4 +93,18 @@ sa.randomizeFx(d.id);
 sa.removeDevice(d.id);
 ~tEq.("a device removed has none to take back", [d.id, sa.randomBackCount(d.id)], [\saturator2, 0]);
 sa.free;
+
+// ---- a Reset taken back too (2026-12-16) -------------------------------------------
+sa = ~tMegaSA.(~tStubServer.());
+d = sa.device(\filter);
+sa.setParam(\filter, \filterFreq, 700);
+said = heard.(sa, { sa.resetFx(\filter) });
+~tEq.("a Reset can be taken back as a draw can, and says so", [sa.randomBackCount(\filter), said.select { |x| x[0] == \fxRandom }],
+    [1, [[\fxRandom, \filter, 1]]]);
+~tEq.("...Undo brings the settings before it back", [sa.undoRandomFx(\filter) === d, d.param(\filterFreq), sa.randomBackCount(\filter)],
+    [true, 700, 0]);
+sa.resetFx(\filter);
+said = heard.(sa, { sa.resetFx(\filter) });
+~tEq.("a Reset that changes nothing is no step to take back, and says nothing", [sa.randomBackCount(\filter), said], [1, []]);
+sa.free;
 }.value;
