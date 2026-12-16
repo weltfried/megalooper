@@ -249,7 +249,10 @@
 // double-click puts one back at 0. Its values are settings: the model's
 // \fxParam paints them back, as every knob's.
 ~effectsLaneCell = 56;
-~effectsLaneHeight = 76;
+// The FX view does not scroll: under the filter's three rows of knobs a
+// 1440 x 900 screen has about 52 points above the footer (rendered
+// 2026-12-16; 76 was cut in half).
+~effectsLaneHeight = 48;
 ~effectsLaneViews = ();
 ~effectsLaneRefresh = { ~effectsLaneViews.do { |v| if(v.isClosed.not) { v.refresh } } };
 ~effectsPaintLane = { |id, rows|

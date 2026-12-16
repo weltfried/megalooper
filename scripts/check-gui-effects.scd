@@ -236,11 +236,13 @@ Routine {
         if(lane.notNil) {
             h = ~effectsLaneHeight;
             cell = ~effectsLaneCell;
-            // A click a quarter of the way down the third cell: +18 st.
+            // A click a quarter of the way down the third cell: half way up
+            // from the middle line (a little more: the bars stop 2 points
+            // short of the edge), +20 st in a lane 48 points tall.
             y = h / 4;
             lane.mouseDownAction.value(lane, (2 * cell) + 10, y, 0, 0, 1);
             tick.();
-            ok.("a click in the lane sets its step: a quarter down the third cell, +18 st",
+            ok.("a click in the lane sets its step by its height: a quarter down the third cell, about +20 st",
                 m.fxParam(\filterStep3) == ((((h / 2) - y) / ((h / 2) - 2)) * 36).round, m.fxParam(\filterStep3).asString);
             ok.("...which reaches the filter", lastSet.(node, \filterStep3) == m.fxParam(\filterStep3),
                 lastSet.(node, \filterStep3).asString);
