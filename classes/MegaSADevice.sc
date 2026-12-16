@@ -72,8 +72,11 @@ MegaSADevice {
     followsTempo { ^this.typeRow !? { |t| t[\followsTempo] } ? false }
     // Whether its synth reads the loop's phase (\phaseBus): the Slicer.
     followsPhase { ^this.typeRow !? { |t| t[\followsPhase] } ? false }
+    // Whether its synth reads the loop's grid (MegaSAFx.gridControls): the
+    // Envelope Filter.
+    followsGrid { ^this.typeRow !? { |t| t[\followsGrid] } ? false }
     // Whether its synth reads the chains' busses for its key (\keyBuses):
-    // the Compressor.
+    // the Compressor, the Envelope Filter.
     keyed { ^this.typeRow !? { |t| t[\keyed] } ? false }
     // Whether its synth reads the take's onsets (MegaSAOnsets' buffers): the
     // Rhythm Echo.

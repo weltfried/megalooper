@@ -87,7 +87,8 @@ var keyArgs = { |srv, node|
 ~tEq.("...the Key a menu: itself, then each chain in the order the server runs them",
     key[\choices].collect(_[1]), ["Itself", "Instrument", "Instrument 2", "Loop", "Drums", "Synth"]);
 ~tEq.("...one choice per key track, 1 on", key[\choices].drop(1).collect(_[0]), (1 .. MegaSAFx.keyTracks.size));
-~tEq.("only the Compressor is keyed", MegaSAFx.typeKeys.select { |k| MegaSAFx.type(k)[\keyed] == true }, [\compressor]);
+~tEq.("the Compressor and the Envelope Filter are keyed (test-filter-grid.scd: the filter's Key)",
+    MegaSAFx.typeKeys.select { |k| MegaSAFx.type(k)[\keyed] == true }, [\filter, \compressor]);
 
 srv = ~tStubServer.();
 sa = ~tMegaSA.(srv, nil, nil, nil, nil, nil, 1);

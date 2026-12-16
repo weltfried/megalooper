@@ -81,6 +81,7 @@
     ~effectsRowHolders = ();
     ~effectsChainPending = false;
     ~effectsWidgets = IdentityDictionary.new;
+    ~effectsLaneViews = ();
     ~effectsTiles = IdentityDictionary.new;
     ~effectsEditorHolder = nil;
     ~effectsStatusText = nil;
@@ -184,11 +185,13 @@
     id = id ?? { MegaSAFx.param(name) !? { |p| p[\fx] } };
     if(id == ~effectsSelected) {
         ~effectsWidgets[name] !? { |w|
-            w[\readout].string_(~effectsFormat.(w[\param], val));
+            w[\readout] !? { |r| r.string_(~effectsFormat.(w[\param], val)) };
             w[\menu] !? { |m|
                 m.value = w[\param][\choices].collect { |pair| pair[0] }.indexIn(val) };
             w[\knob] !? { |k| if(~effectsHeld != name) { k.value = ~effectsUnmap.(w[\param], val) } };
         };
+        // A lane shows its values and how many of them play (Steps).
+        ~effectsLaneRefresh.();
     };
     id !? { ~effectsRefreshTile.(id) };
 };
@@ -235,6 +238,75 @@
         d.params.do { |p| ~effectsRefreshParam.(p[\name], d.param(p[\name]), ~effectsKeyOf.(d)) };
     };
     ~effectsTiles.keysDo { |k| ~effectsRefreshTile.(k) };
+};
+
+// ---- A lane ------------------------------------------------------------------
+// A device's lane (the Envelope Filter's steps: the rows with a `lane`), as
+// the Synth view draws its lanes: a cell a value, its bar from the middle
+// line up or down and the value over it; the cells past the lane's count
+// (Steps) dimmed, and while the device is on the step playing framed
+// (MegaSA's \fxStep). Click or drag to set a step, drag across to draw; a
+// double-click puts one back at 0. Its values are settings: the model's
+// \fxParam paints them back, as every knob's.
+~effectsLaneCell = 56;
+~effectsLaneHeight = 76;
+~effectsLaneViews = ();
+~effectsLaneRefresh = { ~effectsLaneViews.do { |v| if(v.isClosed.not) { v.refresh } } };
+~effectsPaintLane = { |id, rows|
+    var d = ~effectsDeviceOf.(id);
+    var w = ~effectsLaneCell, h = ~effectsLaneHeight, half = (h / 2) - 2, zero = h / 2;
+    var count, playing, v, x, bh, inCount;
+    if(d.notNil) {
+        count = (MegaSAFx.laneCount(rows[0][\lane]) !? { |n| d.param(n) } ? rows.size).round.asInteger;
+        playing = if(d.on) { ~megaSA !? { |m| m.fxSteps !? { |s| s[d.id] } } };
+        rows.do { |p, i|
+            v = (d.param(p[\name]) ? 0).round.asInteger;
+            inCount = i < count;
+            x = i * w;
+            Pen.fillColor = if(inCount) { ~gt[\panel2] } { ~gt[\panel] };
+            Pen.addRect(Rect(x + 2, 0, w - 3, h));
+            Pen.fill;
+            bh = (v / p[\spec].maxval) * half;
+            if(v != 0) {
+                Pen.fillColor = ~gt[\fx].copy.alpha_(if(inCount) { 0.8 } { 0.25 });
+                Pen.addRect(Rect(x + 2, if(v > 0) { zero - bh } { zero }, w - 3, bh.abs));
+                Pen.fill;
+            };
+            Pen.stringCenteredIn(if(v > 0) { "+" ++ v } { v.asString }, Rect(x + 2, 0, w - 3, 14),
+                ~guiMono.(10), if(inCount) { ~gt[\ink] } { ~gt[\mute] });
+        };
+        Pen.fillColor = ~gt[\line];
+        Pen.addRect(Rect(0, zero, w * rows.size, 1));
+        Pen.fill;
+        playing !? { |c|
+            if(c < rows.size) {
+                Pen.strokeColor = ~gt[\ink];
+                Pen.width = 2;
+                Pen.strokeRect(Rect((c * w) + 3, 1, w - 5, h - 2));
+            };
+        };
+    };
+};
+~effectsLaneView = { |id, rows|
+    var half = (~effectsLaneHeight / 2) - 2;
+    var set = { |x, y, clicks|
+        var p = rows[(x / ~effectsLaneCell).floor.asInteger.clip(0, rows.size - 1)], spec = p[\spec];
+        var v = if(clicks == 2) { spec.default } {
+            ((((~effectsLaneHeight / 2) - y) / half) * spec.maxval).round.clip(spec.minval, spec.maxval) };
+        ~megaSA !? { |m| if(m.param(id, p[\name]) != v) { m.setParam(id, p[\name], v) } };
+    };
+    var view = UserView().canFocus_(false)
+        .fixedSize_(Size(~effectsLaneCell * rows.size, ~effectsLaneHeight))
+        .background_(~gt[\panel])
+        .toolTip_("Each step's semitones off Frequency while it plays, up or down to 36.\n"
+            "Click or drag to set a step; drag across to draw. Double-click: back to 0.\n"
+            "Dimmed: past Steps. Framed: the step playing.")
+        .drawFunc_({ ~effectsPaintLane.(id, rows) })
+        .mouseDownAction_({ |uv, x, y, mods, button, clicks| set.(x, y, clicks); true })
+        .mouseMoveAction_({ |uv, x, y| set.(x, y, 1); true });
+    rows.do { |p| ~effectsWidgets.put(p[\name], (lane: view, param: p)) };
+    ~effectsLaneViews.put(rows[0][\lane], view);
+    view
 };
 
 // ---- Builders -------------------------------------------------------------
@@ -489,8 +561,18 @@
         ).margins_(0).spacing_(8));
       } {
         params = dev !? { |d| d.params } ? [];
-        rows = params.clump(~effectsPerRow).collect { |row|
+        ~effectsLaneViews = ();
+        rows = params.reject { |p| p[\lane].notNil }.clump(~effectsPerRow).collect { |row|
             HLayout(*(row.collect { |p| ~effectsKnobCell.(p, key) } ++ [nil])).spacing_(30).margins_(0)
+        };
+        // A lane's values under the knobs, one strip (the filter's steps).
+        params.select { |p| p[\lane].notNil }.collect { |p| p[\lane] }.asSet.asArray.sort.do { |lane|
+            var laneRows = params.select { |p| p[\lane] == lane };
+            rows = rows.add(HLayout(
+                VLayout(~guiText.(MegaSAFx.laneTitle(lane), 13, ~gt[\mute]), nil).margins_(0),
+                ~effectsLaneView.(key, laneRows),
+                nil
+            ).spacing_(14).margins_(0));
         };
         reset = small.("Reset", 104, {
             if(~effectsHasTargets.(key)) { ~controlDo.(("sa.fxReset." ++ key).asSymbol, \press, nil, \gui) }
@@ -1196,6 +1278,8 @@
                 .put(\fx, { |obj, what, key, flag|
                     {
                         ~effectsRefreshTile.(key);
+                        // On, its lane frames the step playing; off, none.
+                        if(key == ~effectsSelected) { ~effectsLaneRefresh.() };
                         // A plugin's tile: the first's is \bias, a further one's paints itself.
                         ~megaSA !? { |mm| mm.device(key) !? { |d| if(d.isPlugin) {
                             ~effectsRefreshTile.(\bias);
@@ -1206,6 +1290,10 @@
                 })
                 .put(\fxParam, { |obj, what, name, val|
                     { ~effectsRefreshParam.(name, val); ~effectsKeepSoon.() }.defer
+                })
+                // The step a device's steps play: its lane's frame.
+                .put(\fxStep, { |obj, what, id, step|
+                    if(id == ~effectsSelected) { { ~effectsLaneRefresh.() }.defer }
                 })
                 .put(\fxRandom, { |obj, what, id| { ~effectsPaintRandomBack.() }.defer })
                 // A chain edit: the rows again, once per burst, at the next

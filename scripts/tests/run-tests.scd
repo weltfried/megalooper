@@ -63,6 +63,7 @@ var files = [
     "test-megasa.scd",
     "test-megasa-chains.scd",
     "test-megasa-utility.scd",
+    "test-filter-grid.scd",
     "test-megasa-edits.scd",
     "test-megasa-drumchain.scd",
     "test-megasa-bass.scd",

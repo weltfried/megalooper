@@ -20,6 +20,8 @@ MegaSAChain {
     var <>keyBuses;
     // { } answering the onset readers' start controls (MegaSAOnsets.args), or nil.
     var <>onsetArgs;
+    // The loop's grid as controls (MegaSAFx.gridControls), or nil for none yet.
+    var <grid;
 
     // track: \guitar, \loop, \drums or \bass. bus: a two-channel audio Bus.
     // sourceDef and sourceArgs: the source's SynthDef (\megaSAChainIn,
@@ -75,6 +77,8 @@ MegaSAChain {
         // the devices are there: a group's n_set reaches the nodes in it
         // when it lands, and none that come after.
         phaseBus !? { |b| group.set(\phaseBus, b) };
+        // And its grid, for a device that counts in its bars.
+        grid !? { |g| group.set(*g) };
         ^group
     }
 
@@ -91,6 +95,14 @@ MegaSAChain {
     // the loop's phase (MegaSAFx's `followsPhase`: the Slicer, on the beat):
     // kept, so a build sends it again, and sent to the group, which reaches
     // every device that reads it.
+    // The loop's grid (MegaSAFx.gridControls), for the devices that count in
+    // its bars (`followsGrid`: the Envelope Filter): kept for a build, and
+    // sent to the group, as the phase bus is.
+    setGrid { |controls|
+        grid = controls;
+        controls !? { |c| group !? { |g| g.set(*c) } };
+    }
+
     setPhaseBus { |index|
         phaseBus = index;
         group !? { |g| g.set(\phaseBus, index) };

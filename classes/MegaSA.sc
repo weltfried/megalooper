@@ -111,6 +111,16 @@ MegaSA {
     // given one: what each plugin is told, also once it opens or a bank job
     // ends (a plugin busy or not yet open misses a tempo sent meanwhile).
     var <beatDur = 0.6, <tempo;
+    // The loop's grid in force, as controls (MegaSAFx.gridControls), for the
+    // devices that count in its bars (the Envelope Filter's LFO and steps),
+    // and the loop's key with it (MegaSAFx.keyControls: the steps' In key);
+    // nil until a reading or a key, and the synths' defaults (bars of four
+    // quarters, no key) stand. meterGrid and keyGrid are its two parts.
+    var <grid, meterGrid, keyGrid;
+    // The step each device with steps is playing (the Envelope Filter's),
+    // by device id, as its synth reports it (/megaSAFxStep): \fxStep says
+    // each change, for the lane's playhead.
+    var <fxSteps, stepResp;
     // The loop's time signature as a host shows it ([numerator, denominator],
     // MeterDecision.hostSignature), nil until a reading; told to every plugin
     // with the tempo. And what follows the Looper's reading in force
@@ -179,6 +189,7 @@ MegaSA {
             fxParam: [\state, [\name, \value], "a default device's setting, named alone (its id is its type)"],
             fxSetting: [\state, [\id, \name, \value], "any device's setting"],
             fxRandom: [\state, [\id, \draws], "a device drawn at random: how many draws Undo random can take back"],
+            fxStep: [\state, [\id, \step], "the step a device's steps play now (0-based; the Envelope Filter's), at every step"],
             latency: [\state, [\track, \seconds], "a chain's delay"],
             level: [\state, [\strip, \amp], "a strip's level, linear"],
             mute: [\state, [\strip, \on], "a strip muted by the player"],
@@ -295,6 +306,12 @@ MegaSA {
         // it stands when the device reads it: after its chain's effects,
         // before its fader.
         this.chains.do { |c| c.keyBuses = MegaSAFx.keyTracks.collect { |t| this.chainFor(t).bus.index } };
+        // The grid in force, for the next build of each.
+        this.chains.do { |c| c.setGrid(grid) };
+        // The steps the devices' synths play, as they report them (any
+        // sender: the node says whose).
+        stepResp !? { |r| r.free };
+        stepResp = OSCFunc({ |msg| this.prStepHeard(msg[1], msg[3]) }, '/megaSAFxStep').permanent_(true);
         if(sound.isNil) {
             MegaSAFx.guitarKeys.do { |k| guitarChain.add(MegaSADevice(k, k)) };
             pluginPath !? { |p|
@@ -1411,10 +1428,17 @@ MegaSA {
         ^nil
     }
 
-    // The loop's phase for a device that follows it, as its chain has it.
+    // The loop's phase for a device that follows it, as its chain has it,
+    // and the loop's grid for one that counts in it: a device made or moved
+    // after its group heard them.
     prPhaseMsgs { |device, chain|
-        ^if(device.followsPhase and: { chain.phaseBus.notNil } and: { device.node.notNil }) {
-            [[15, device.node.nodeID, \phaseBus, chain.phaseBus]] } { [] }
+        var msgs = [];
+        if(device.node.notNil) {
+            if(device.followsPhase and: { chain.phaseBus.notNil }) {
+                msgs = msgs.add([15, device.node.nodeID, \phaseBus, chain.phaseBus]) };
+            if(device.followsGrid and: { chain.grid.notNil }) { msgs = msgs.add(device.node.setMsg(*chain.grid)) };
+        };
+        ^msgs
     }
 
     // A further device's name: its type's title and its number, "Delay 2".
@@ -1881,6 +1905,37 @@ MegaSA {
         };
     }
 
+    // The loop's grid (MegaSAFx.gridControls), to every chain's group, as
+    // the tempo goes: it reaches each device that counts in it.
+    setGrid { |controls|
+        meterGrid = controls;
+        this.prSendGrid;
+    }
+
+    // The loop's key (the Looper's \loopKey: LoopKey.keyOf's Event, nil for
+    // none), with the grid: where the steps' In key puts the cutoff. No key
+    // and none before sends nothing: the synths' defaults are none.
+    setLoopKey { |key|
+        if(key.isNil and: { keyGrid.isNil }) { ^this };
+        keyGrid = MegaSAFx.keyControls(key);
+        this.prSendGrid;
+    }
+
+    prSendGrid {
+        grid = if(meterGrid.isNil and: { keyGrid.isNil }) { nil } { (meterGrid ? []) ++ (keyGrid ? []) };
+        this.chains.do { |c| c.setGrid(grid) };
+    }
+
+    // A device's synth said which step it plays: kept by the device's id,
+    // and said (\fxStep: id, step).
+    prStepHeard { |nodeID, step|
+        var d = this.devices.detect { |x| x.node.notNil and: { x.node.nodeID == nodeID } };
+        d !? {
+            fxSteps = (fxSteps ?? { IdentityDictionary.new }).put(d.id, step.asInteger);
+            this.changed(\fxStep, d.id, step.asInteger);
+        };
+    }
+
     // The loop's time signature, to every plugin (VSTPlugin's host time
     // signature), as the tempo goes to them.
     setTimeSignature { |num, denom|
@@ -1911,6 +1966,7 @@ MegaSA {
     setAnalysis { |result|
         if(result.isNil) { ^this };
         this.setTempo(result.bpm);
+        this.setGrid(MegaSAFx.gridControls(result));
         MeterDecision.hostSignature(result) !? { |s| this.setTimeSignature(s[0], s[1]) };
         drums !? { |d| d.setAnalysis(result) };
     }
@@ -1936,6 +1992,9 @@ MegaSA {
             })
         };
         loopFollower.put(\dissolvePos, { |obj, what, pos, why| this.prFollowDissolve(looper, why) });
+        // The loop's key, for the steps' In key.
+        loopFollower.put(\loopKey, { |obj, what, key| this.setLoopKey(key) });
+        if(looper.respondsTo(\loopKey)) { this.setLoopKey(looper.loopKey) };
         arcHeld = false;
         this.prFollowDissolve(looper);
         this.prFollowOnsets(looper);
@@ -2008,6 +2067,8 @@ MegaSA {
         // The Looper's reading followed no more.
         loopFollower !? { |c| c.remove };
         loopFollower = nil;
+        stepResp !? { |r| r.free };
+        stepResp = nil;
         onsets !? { |o| o.free };
         // A build still under way builds nothing more, a plugin not yet asked
         // to open is not, and a bank job stops.

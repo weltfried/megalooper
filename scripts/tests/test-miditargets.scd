@@ -66,7 +66,8 @@ families = [
     [\looper, "^looper\\.[a-z][a-zA-Z0-9]*$", 67],
     [\live, "^live\\.record$", 1],
     [\fxOn, "^sa\\.fxOn\\.(" ++ MegaSAFx.typeKeys.join("|") ++ ")$", 17],
-    [\fx, "^sa\\.fx\\.(" ++ MegaSAFx.params.collect { |x| x[\name] }.join("|") ++ ")$", 135],
+    // (A lane's values are no targets: the Envelope Filter's steps.)
+    [\fx, "^sa\\.fx\\.(" ++ MegaSAFx.params.reject { |x| x[\lane].notNil }.collect { |x| x[\name] }.join("|") ++ ")$", 142],
     [\fxReset, "^sa\\.fxReset\\.(" ++ MegaSAFx.typeKeys.join("|") ++ ")$", 17],
     [\fxRandom, "^sa\\.fxRandom\\.(" ++ MegaSAFx.typeKeys.join("|") ++ ")$", 17],
     [\level, "^sa\\.level\\.(guitar|bass|loop|drums|onsetKit|synth|master)$", 7],
@@ -265,7 +266,7 @@ protect {
         var wantLines = want.split($\n).reject(_.isEmpty);
         ~tEq.("the effects' controls are exactly the snapshot's: ids, labels, groups, tabs, kinds",
             [have.reject { |l| wantLines.includesEqual(l) }, wantLines.reject { |l| have.includesEqual(l) }], [[], []]);
-        ~tEq.("...all 169 of them", have.size, 169);
+        ~tEq.("...all 176 of them", have.size, 176);
     }.value;
 
     live = [targets.size, count.(there)];
@@ -302,15 +303,18 @@ protect {
             row.isNil or: { [0.1, 0.5, 0.9].every { |c| near.(x[\fromPos].value(c), ~granularMapValue.(row, c)) } } }),
         []);
     ~tEq.("every effect knob is on ~effectsMap and ~effectsUnmap, and reads as ~effectsFormat",
-        MegaSAFx.params.reject { |q| q[\choices].notNil }.reject { |q|
+        MegaSAFx.params.reject { |q| q[\choices].notNil or: { q[\lane].notNil } }.reject { |q|
             t = targets[("sa.fx." ++ q[\name]).asSymbol];
             [0.1, 0.5, 0.9].every { |c| near.(t[\fromPos].value(c), ~effectsMap.(q, c)) }
                 and: { near.(t[\toPos].value(q[\spec].default), ~effectsUnmap.(q, q[\spec].default)) }
                 and: { t[\format].value(q[\spec].default) == ~effectsFormat.(q, q[\spec].default) }
         }.collect { |q| q[\name] }, []);
-    ~tEq.("...the five set in whole steps (Coarse, Pitch L and R, Bit Depth, the Rhythm Echo's Repeats) are counts, the rest levels",
-        MegaSAFx.params.select { |q| targets[("sa.fx." ++ q[\name]).asSymbol][\kind] == \step }.collect { |q| q[\name] },
-        [\shifterCoarse, \pitchLoopPitchL, \pitchLoopPitchR, \reduxBits, \rhythmEchoRepeats]);
+    ~tEq.("...the six set in whole steps (Coarse, Pitch L and R, the filter's Steps, Bit Depth, the Rhythm Echo's Repeats) are counts, the rest levels",
+        MegaSAFx.params.select { |q| targets[("sa.fx." ++ q[\name]).asSymbol] !? { |x| x[\kind] == \step } ? false }
+            .collect { |q| q[\name] },
+        [\shifterCoarse, \filterStepCount, \pitchLoopPitchL, \pitchLoopPitchR, \reduxBits, \rhythmEchoRepeats]);
+    ~tEq.("...and a lane's values (the filter's sixteen steps) are none: drawn, not turned",
+        MegaSAFx.params.select { |q| q[\lane].notNil and: { targets[("sa.fx." ++ q[\name]).asSymbol].notNil } }, []);
     ~tEq.("a strip's level is in dB on ~saLevelSpec and reads as ~saLevelText",
         [\guitar, \bass, \loop, \drums, \onsetKit, \synth, \master].reject { |k|
             t = targets[("sa.level." ++ k).asSymbol];
@@ -646,10 +650,10 @@ protect {
         ~tEq.("a moved device keeps its controls: they reach it where it is now",
             [got.collect(_.first), ~tLastSet.(sa, sa.fxNode(\delay), \delayMix)], [[\fxParam, \fxSetting], sa.fxParam(\delayMix)]);
         d2 = sa.insertDevice(\guitar, nil, \delay);
-        ~tEq.("a second Delay has its own controls, built again after the insert: the effects' 186 and its eleven",
+        ~tEq.("a second Delay has its own controls, built again after the insert: the effects' 193 and its eleven",
             { var now = ~midiTargetsBuild.();
               [now.keys.asArray.count { |id| id.asString.beginsWith("sa.fx") }, now.includesKey('sa.fxOn.delay2')] }.value,
-            [197, true]);
+            [204, true]);
         act.('sa.fx.delayTimeR', [\position, 0.75]);
         ~tAssert.("...and the Delay's settings still drive the first Delay, never the second",
             (d2.param(\delayTimeR) == MegaSAFx.param(\delayTimeR)[\spec].default)
@@ -734,7 +738,7 @@ protect {
         [before ++ " › " ++ t['sa.fx.delayMix'][\label], before, t['looper.trigger'][\label]]);
     ~megaSA = nil;
     ~tEq.("with no Megalooper SA the reason is that", ~midiTargetWhy.('sa.fxOn.delay'), "This rig has no effect chains");
-    ~tEq.("...and the family is every type's first device's, from the table", ~midiTargetsBuild.(\effects).size, 186);
+    ~tEq.("...and the family is every type's first device's, from the table", ~midiTargetsBuild.(\effects).size, 193);
     ~megaSA = sa;
     sa.undo;
     ~midiTargets = keptTargets;

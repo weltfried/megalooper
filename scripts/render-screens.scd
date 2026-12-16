@@ -368,7 +368,13 @@ Routine {
         ~guiSelectView.(\fx);
         wait.();
         ~effectsPerRow = 4;
+        // The Envelope Filter's steps drawn, for its panel: two bars of 7/8
+        // in groups, six steps of the sixteen playing. Its starting values
+        // again after it.
+        [0, 12, 7, -5, 19, 7].do { |v, i| ~megaSA.setFxParam(MegaSAFx.filterStepNames[i], v) };
+        ~megaSA.setFxParam(\filterStepCount, 6);
         MegaSAFx.keys.do { |key| panel.(key) };
+        ~megaSA.resetFx(\filter);
         // The effects in no chain to begin with: each put in for its panel,
         // taken out again, so the other views stay as they are.
         MegaSAFx.extraKeys.do { |key|

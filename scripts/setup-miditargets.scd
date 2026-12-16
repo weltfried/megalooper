@@ -451,12 +451,14 @@
     //     (MegaSA.pluginSend). A footswitch on a send switches whatever the
     //     plugin learnt it for: a scene of Bias FX, a pedal in it.
     // Each is named by its device ("Delay 2"), so no two rows read alike.
+    // A lane's values (the Envelope Filter's sixteen steps, `lane` in their
+    // rows) are drawn, not turned: none is a target; the lane's settings are.
     effectsFamily = {
-        MegaSAFx.params.do { |p| addFx.(p, nil, fxName.(p[\fx])) };
+        MegaSAFx.params.reject { |p| p[\lane].notNil }.do { |p| addFx.(p, nil, fxName.(p[\fx])) };
         MegaSAFx.typeKeys.do { |key| addReset.(key, fxName.(key)); addRandom.(key, fxName.(key)) };
         fxFurther.value.do { |d|
             addSwitch.(d[\id], d[\name]);
-            MegaSAFx.paramsOf(d[\type]).do { |p| addFx.(p, d[\id], d[\name]) };
+            MegaSAFx.paramsOf(d[\type]).reject { |p| p[\lane].notNil }.do { |p| addFx.(p, d[\id], d[\name]) };
             addReset.(d[\id], d[\name]);
             addRandom.(d[\id], d[\name]);
         };

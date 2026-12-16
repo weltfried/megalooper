@@ -93,15 +93,21 @@ if(vst.isNil) { ~tSkip.("the plugin devices' SynthDefs", "VSTPlugin is not insta
 (deviceDescs ++ [SynthDescLib.global[\megaSADevNull]] ++ pluginDescs).reject(_.isNil).do { |desc|
     var def = desc.def, name = desc.name;
     var outs = outsOf.(def), ins = def.children.select { |u| [In, InFeedback].includes(u.class) };
+    // Its type's row, for what else it may read: a keyed one its key (one
+    // InFeedback), one that follows the loop's phase the phase bus (In.kr).
+    var row = MegaSAFx.typeKeys.detect { |k| MegaSAFx.deviceDefName(k) == name.asSymbol } !? { |k| MegaSAFx.type(k) };
+    var busIns = ins.select { |u| (u.rate == \audio) and: { u.class == In } };
     var plugs = if(vst.isNil) { [] } { def.children.select { |u| u.isKindOf(vst) } };
     ~tAssert.(name ++ " writes its chain's bus with ReplaceOut, once, and nothing else: Out would add to it",
         (outs.size == 1) and: { outs[0].class == ReplaceOut } and: { ctlName.(def, outs[0].inputs[0]) == \bus }
             and: { (outs[0].inputs.size - 1) == 2 },
         outs.collect { |u| u.class.name ++ "(" ++ ctlName.(def, u.inputs[0]) ++ ")" }.asString);
-    ~tAssert.(name ++ " reads that bus once, both sides",
-        (ins.size == 1) and: { ins[0].class == In } and: { ctlName.(def, ins[0].inputs[0]) == \bus }
-            and: { ins[0].channels.size == 2 },
-        ins.collect { |u| u.class.name }.asString);
+    ~tAssert.(name ++ " reads that bus once, both sides; besides only its key if keyed, the loop's phase if it follows it",
+        (busIns.size == 1) and: { ctlName.(def, busIns[0].inputs[0]) == \bus } and: { busIns[0].channels.size == 2 }
+            and: { ins.count { |u| u.class == InFeedback } == if(row !? { |r| r[\keyed] } == true) { 1 } { 0 } }
+            and: { ins.count { |u| u.rate == \control } == if(row !? { |r| r[\followsPhase] } == true) { 1 } { 0 } }
+            and: { ins.size == (busIns.size + ins.count { |u| (u.class == InFeedback) or: { u.rate == \control } }) },
+        ins.collect { |u| u.class.name ++ "." ++ u.rate }.asString);
     ~tAssert.(name ++ " starts off: a device made without its switch passes its chain through",
         desc.controls.select { |x| [\on, \ready].includes(x.name.asSymbol)
             or: { x.name.asString.endsWith("On") } }.every { |x| x.defaultValue == 0 }
@@ -118,9 +124,14 @@ if(vst.isNil) { ~tSkip.("the plugin devices' SynthDefs", "VSTPlugin is not insta
 MegaSAFx.keys.do { |k|
     var desc = SynthDescLib.global[MegaSAFx.deviceDefName(k)];
     var names = desc !? { |x| x.controlNames.collect(_.asSymbol) } ? [];
+    var t = MegaSAFx.type(k);
     var want = [\bus, MegaSAFx.switchName(k)] ++ MegaSAFx.paramsOf(k).collect(_[\name])
-        ++ if(MegaSAFx.type(k)[\followsTempo]) { [\beatDur] } { [] };
-    ~tEq.(k ++ "'s device has its bus, its switch, its settings and, if it follows the tempo, the beat: no other control",
+        ++ if(t[\followsTempo] == true) { [\beatDur] } { [] }
+        ++ if(t[\followsPhase] == true) { [\phaseBus] } { [] }
+        ++ if(t[\keyed] == true) { [\keyBuses] } { [] }
+        ++ if(t[\followsGrid] == true) { (MegaSAFx.gridControls(nil) ++ MegaSAFx.keyControls(nil)).clump(2).collect(_[0]) } { [] };
+    ~tEq.(k ++ "'s device has its bus, its switch, its settings and what its type follows (the beat, the loop's phase "
+        ++ "and grid with the loop's key, its key): no other control",
         names.asSet, want.asSet);
 };
 // Each device's cross-fade, what it writes to each side: dry against wet on
@@ -237,14 +248,19 @@ fingerprint = { |bytes|
 };
 // Filter, Drive and Crusher moved 2026-10-15: they pause themselves once
 // switched off (MegaSAFx.sleepWhenFaded); the plugins' hard-bypass VSTPlugin
-// once switched off. Deliberate, and nrt-chains passes on them.
+// once switched off. Deliberate, and nrt-chains passes on them. The Filter
+// moved again 2026-12-15: its LFO on the loop's grid and its Key
+// (test-filter-grid.scd, nrt-filter.scd); nrt-chains passed on it, every
+// scenario but Bias FX's, which a sandboxed run cannot open. And again
+// 2026-12-16: its steps on the grid, in the loop's key if asked
+// (nrt-filter.scd); nrt-chains passed on it, as before.
 baseline = (
     'megaSAChainIn': [216, 30983118],
     'megaSAChainCopy': [151, 298444183],
     'megaSADevNull': [144, 992001537],
     'megaSADevShifter': [3148, 917785194],
     'megaSADevDelay': [2246, 880224587],
-    'megaSADevFilter': [4302, 917590315],
+    'megaSADevFilter': [21882, 743649233],
     'megaSADevPitchLoop': [5137, 789196505],
     'megaSADevEcho': [4036, 513022876],
     'megaSADevSaturator': [3088, 619047135],
@@ -349,13 +365,14 @@ lIds = MegaSAFx.loopKeys;
     (in: 0, bus: sa.guitarBus.index));
 ~tEq.("the loop's copies loopBus onto loopFxBus", ~tStartArgs.(stub, sa.loopChain.source),
     (in: sa.loopBus.index, bus: sa.loopFxBus.index));
-~tAssert.("every device starts on its chain's bus, its switch and settings as they stand, the beat if it follows the tempo",
+~tAssert.("every device starts on its chain's bus, its switch and settings as they stand, the beat if it follows the tempo, the key busses if keyed",
     sa.chains.every { |ch| ch.devices.every { |x|
         var a = ~tStartArgs.(stub, x.node);
         (a[\bus] == ch.bus.index) and: { a[x.switchName] == x.on.binaryValue }
             and: { x.params.every { |q| a[q[\name]] == x.param(q[\name]) } }
             and: { a.includesKey(\beatDur) == x.followsTempo }
-            and: { a.size == x.startArgs(0, 0).size.div(2) }
+            and: { a.includesKey(\keyBuses) == x.keyed }
+            and: { a.size == x.startArgs(0, 0, ch.keyBuses, ch.onsetArgs.value).size.div(2) }
     } });
 if(vst.notNil) {
     args = ~tStartArgs.(stub, sa.fxNode(\plugin1));

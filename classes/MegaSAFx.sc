@@ -180,26 +180,22 @@ MegaSAFx {
     // taken as 3 octaves each way, the envelope's as 4 octaves. Sense (how hard
     // a pick must be to reach the top) is SA's own. Not built: Live's circuits
     // (the set uses MS2), the LFO's Morph (-90 % in the set) and its stereo
-    // spin, and the LFO's lock to the bar: it runs at the loop's tempo but
-    // from its own phase.
-    *filter { |sig|
-        var beats = \filterLfoBeats.kr(1);
-        var rate = Select.kr(beats > 0,
-            [\filterLfoHz.kr(1.00031), (beats.max(0.0625) * \beatDur.kr(0.6, 0.4)).reciprocal]);
-        var lfo = Select.kr(\filterLfoWave.kr(4), [
-            SinOsc.kr(rate),             // Sine
-            LFTri.kr(rate),              // Triangle
-            // Saw: a falling saw with an exponential curve, a fast drop that
-            // settles, where Ramp Down falls in a straight line. The two were
-            // the same wave until 2026-10-25.
-            ((1 - ((LFSaw.kr(rate) + 1) * 0.5)).squared * 2) - 1,
-            (LFPulse.kr(rate) * 2) - 1,  // Square
-            LFSaw.kr(rate),              // Ramp Up
-            LFSaw.kr(rate).neg,          // Ramp Down
-            LFDNoise3.kr(rate * 2),      // Wander
-            LFDNoise0.kr(rate * 2)       // S&H
-        ]) * (\filterLfoAmount.kr(0.89187) * 3);
-        var env = (this.follow(sig, 0.001, \filterRelease.kr(0.25)) * \filterSense.kr(3)).clip(0, 1);
+    // spin.
+    //
+    // SA's own since 2026-12-15: a synced LFO counts in the loop's grid
+    // (filterLfo), and the envelope can follow another chain (Key, as the
+    // Compressor's: keySignal), the bass's picking or the drums' kick. Since
+    // 2026-12-16 steps on the grid set the cutoff the two move from
+    // (filterStepped), in the loop's key if asked.
+    *filter { |sig, bus|
+        var grid = this.gridNow;
+        var lfo = this.filterLfo(grid) * (\filterLfoAmount.kr(0.89187) * 3);
+        // The envelope of its key, the louder side's: at Key 0, Itself, the
+        // filter's own input, as it always was. With no bus (a graph of
+        // effects in one synth: nrt-chains.scd's reference) it hears itself.
+        var key = if(bus.isNil) { sig } { this.keySignal(sig, bus, \filterKey.kr(0), \filterKeyFilter.kr(20000, 0.05)) };
+        var level = key.asArray.collect { |k| this.follow(k, 0.001, \filterRelease.kr(0.25)) }.reduce(\max);
+        var env = (level * \filterSense.kr(3)).clip(0, 1);
         // Res 0 is a plain 24 dB slope, 100 % a Q of 20 on one of the two
         // stages (both resonating would peak at Q squared, +52 dB).
         var rq = 1.414 * ((0.05 / 1.414) ** \filterRes.kr(0.307884));
@@ -207,7 +203,9 @@ MegaSAFx {
         // half the sample rate. The plain stage's rq is the widest, so the
         // cutoff stays under that: about 15 kHz at 48 kHz.
         var top = ((SampleRate.ir * 0.45) / 1.414).min(18000);
-        var freq = (\filterFreq.kr(311.094842) * (2 ** ((env * (\filterEnvAmount.kr(0.756379) * 4)) + lfo)))
+        // Frequency as the steps move it (filterStepped): the envelope and
+        // the LFO move the filter from there.
+        var freq = (this.filterStepped(grid) * (2 ** ((env * (\filterEnvAmount.kr(0.756379) * 4)) + lfo)))
             .clip(30, top);
         var lp = RLPF.ar(RLPF.ar(sig, freq, rq), freq, 1.414);
         var bp = BPF.ar(BPF.ar(sig, freq, rq), freq, rq);
@@ -220,6 +218,240 @@ MegaSAFx {
         var makeup = ((this.follow(sig, 0.05, 0.5) / this.follow(wet, 0.05, 0.5).max(0.0001))
             .clip(1, 20)) ** \filterMakeup.kr(0);
         ^(wet * makeup).tanh * \filterOutput.kr(0).dbamp
+    }
+
+    // The Envelope Filter's LFO, -1..1, at control rate. Free (Sync 0): its
+    // own oscillators at LFO Rate, from wherever they started. Synced: a
+    // cycle on the loop's grid (gridCycle), so every sweep starts on its line:
+    // a note value counted from bar 1, or one cycle a beat group, a bar, two
+    // bars, or the whole loop. Every wave but Ramp Up starts a cycle at its
+    // top, opening the filter on the line; Ramp Up starts at its bottom and
+    // opens into the next one. Wander and S&H take a new value twice a cycle.
+    *filterLfo { |grid|
+        var sync = \filterLfoBeats.kr(1);
+        var rate = \filterLfoHz.kr(1.00031);
+        var free = Select.kr(\filterLfoWave.kr(4), [
+            SinOsc.kr(rate),             // Sine
+            LFTri.kr(rate),              // Triangle
+            // Saw: a falling saw with an exponential curve, a fast drop that
+            // settles, where Ramp Down falls in a straight line. The two were
+            // the same wave until 2026-10-25.
+            ((1 - ((LFSaw.kr(rate) + 1) * 0.5)).squared * 2) - 1,
+            (LFPulse.kr(rate) * 2) - 1,  // Square
+            LFSaw.kr(rate),              // Ramp Up
+            LFSaw.kr(rate).neg,          // Ramp Down
+            LFDNoise3.kr(rate * 2),      // Wander
+            LFDNoise0.kr(rate * 2)       // S&H
+        ]);
+        var cyc = this.gridCycle(sync, grid);
+        var p = cyc[1];
+        var secs = (cyc[2] * \beatDur.kr(0.6, 0.4)).max(1e-3);
+        var half = Changed.kr((cyc[0] * 2) + (p * 2).floor);
+        var timed = Select.kr(\filterLfoWave.kr(4), [
+            cos(2pi * p),                    // Sine
+            (4 * (p - 0.5).abs) - 1,         // Triangle
+            (((1 - p).squared) * 2) - 1,     // Saw
+            ((p < 0.5) * 2) - 1,             // Square
+            (p * 2) - 1,                     // Ramp Up
+            1 - (p * 2),                     // Ramp Down
+            LFDNoise3.kr(2 / secs),          // Wander
+            TRand.kr(-1, 1, half)            // S&H
+        ]);
+        ^Select.kr(sync > 0, [free, timed])
+    }
+
+    // ---- The loop's grid ---------------------------------------------------
+    // For a device that counts in the loop's bars (`followsGrid`: the
+    // Envelope Filter's LFO in time). MegaSA sends every chain's group these
+    // controls (gridControls) with each reading, as it sends the tempo, and a
+    // device made later gets them with its phase bus (MegaSA.prPhaseMsgs).
+
+    // The LFO Sync values past the note values: one cycle a beat group, a
+    // bar, two bars, the whole loop. Above every note value, so the choices
+    // stay in order (constrain, the menus).
+    *gridSyncs { ^[[101, "Groups"], [102, "1 bar"], [103, "2 bars"], [104, "Loop"]] }
+
+    // How many heads each table holds: the groups', the bars', every other
+    // bar's, over one cycle of the bars.
+    *gridSlots { ^[64, 32, 16] }
+
+    // The grid of a reading, as controls (\gridGroups ... \gridOffset), in
+    // quarter notes, \beatDur's unit (a reading's bpm counts quarters), from
+    // bar 1 (the reading's downbeatPhase: 0 for a take):
+    //   gridGroups  the heads of the beat groups (MeterAnalyzer.beatGrouping:
+    //               2+2+3 in 7/8, every quarter in 4/4), then gridCycle, then
+    //               1e9: one cycle of the bars (MeterAnalyzer.cycleOf: 7 7 7 8
+    //               for a loop of them twice), which repeats over the loop
+    //   gridBars    the bars' heads, the same way
+    //   gridPairs   every other bar's head over gridPairCycle, the cycle twice
+    //               when it holds an odd number of bars
+    //   gridGroupCount, gridBarCount, gridPairCount: how many segments each
+    //               table holds a cycle (the steps count on across cycles)
+    //   gridLoop    the loop's length; gridOffset, bar 1's place in it
+    // With no meter: bars of four quarters, a group a quarter, and no loop
+    // length (the phase bus wraps where the loop does).
+    *gridControls { |result|
+        var den = 4, bars = [4], loopQ = 1e6, offsetQ = 0, unit, cycle, pairsOf, heads, groups, pairs;
+        var slots = this.gridSlots;
+        if(result.notNil and: { result[\denominator].notNil } and: { result[\tau].notNil }) {
+            den = result[\denominator].asInteger.max(1);
+            bars = MeterAnalyzer.barsOf(result);
+            loopQ = bars.sum * (4 / den);
+            if(((result[\loopDur] ? 0) > 0) and: { result[\downbeatPhase].notNil }) {
+                offsetQ = (result[\downbeatPhase] / result[\loopDur]).mod(1) * loopQ
+            };
+        };
+        unit = 4 / den;
+        cycle = MeterAnalyzer.cycleOf(bars).keep(slots[1] - 1);
+        pairsOf = if(cycle.size.odd) { cycle ++ cycle } { cycle };
+        // A list of lengths as heads: 0, then each summed in, the last
+        // (the cycle's length) after them, then 1e9 to `n`.
+        heads = { |lens, n|
+            var acc = 0, out = List.new;
+            lens.keep(n - 1).do { |l| out.add(acc); acc = acc + l };
+            (out ++ [lens.sum]).extend(n, 1e9).asArray
+        };
+        groups = cycle.collect { |b| MeterAnalyzer.beatGrouping(b, den) }.flatten * unit;
+        pairs = pairsOf.clump(2).collect(_.sum) * unit;
+        ^[\gridGroups, heads.(groups, slots[0]), \gridBars, heads.(cycle * unit, slots[1]),
+            \gridPairs, heads.(pairs, slots[2]),
+            \gridCycle, cycle.sum * unit, \gridPairCycle, pairsOf.sum * unit,
+            \gridGroupCount, groups.size.min(slots[0] - 1), \gridBarCount, cycle.size.min(slots[1] - 1),
+            \gridPairCount, pairs.size.min(slots[2] - 1),
+            \gridLoop, loopQ, \gridOffset, offsetQ]
+    }
+
+    // Where the loop is in quarter notes from bar 1, while it moves (its
+    // phase bus: seconds, read where it plays); else from the synth's own
+    // start, as loopBeats counts.
+    *gridBeats {
+        var beatDur = \beatDur.kr(0.6, 0.4);
+        var pb = \phaseBus.kr(-1);
+        var pos = In.kr(pb.max(0));
+        var moving = (LagUD.kr(HPZ1.kr(pos).abs > 0, 0, 0.1) > 0.1) * (pb >= 0);
+        var fromLoop = ((pos / beatDur) - \gridOffset.kr(0)).wrap(0, \gridLoop.kr(1e6));
+        ^Select.kr(moving, [Sweep.kr(0, beatDur.reciprocal), fromLoop])
+    }
+
+    // In heads `cycleQ` long (gridControls' tables, `count` segments a
+    // cycle): the segment `pos` is in, as [which, counted from the loop's
+    // start, how far into it (0..1), its length].
+    *gridSegment { |pos, heads, cycleQ, count|
+        var c = cycleQ.max(1e-3), x = pos.mod(c);
+        var j = heads.collect { |h| x >= h }.sum - 1;
+        var a = Select.kr(j, heads), len = (Select.kr(j + 1, heads) - a).max(1e-3);
+        ^[((pos / c).floor * count.max(1)) + j, ((x - a) / len).clip(0, 1), len]
+    }
+
+    // The loop's grid as a graph reads it, once for all its uses there (the
+    // filter's LFO and its steps): where the loop is in quarters
+    // (gridBeats), and the segment it is in of the beat groups, of the bars
+    // and of the pairs of bars (gridSegment).
+    *gridNow {
+        var d = IdentityDictionary.newFrom(this.gridControls(nil));
+        var pos = this.gridBeats;
+        var cycleQ = \gridCycle.kr(d[\gridCycle]);
+        ^(pos: pos, cycleQ: cycleQ.max(1e-3), loopQ: \gridLoop.kr(1e6),
+            groups: this.gridSegment(pos, \gridGroups.kr(d[\gridGroups]), cycleQ, \gridGroupCount.kr(d[\gridGroupCount])),
+            bars: this.gridSegment(pos, \gridBars.kr(d[\gridBars]), cycleQ, \gridBarCount.kr(d[\gridBarCount])),
+            pairs: this.gridSegment(pos, \gridPairs.kr(d[\gridPairs]), \gridPairCycle.kr(d[\gridPairCycle]),
+                \gridPairCount.kr(d[\gridPairCount])))
+    }
+
+    // The cycle a synced LFO is in, for its Sync (`sync`: a note value in
+    // quarters, or one of gridSyncs), on `grid` (gridNow): [which cycle,
+    // counted over the loop, how far into it (0..1), its length in quarters].
+    *gridCycle { |sync, grid|
+        var g = grid ?? { this.gridNow };
+        var pos = g[\pos], note = sync.clip(0.0625, 8), loopQ = g[\loopQ];
+        var cycles = [
+            [(pos / note).floor, (pos / note).frac, note],
+            g[\groups], g[\bars], g[\pairs],
+            [DC.kr(0), (pos / loopQ).clip(0, 1), loopQ]
+        ];
+        var which = (sync - 100).round.clip(0, 4);
+        ^(0 .. 2).collect { |i| Select.kr(which, cycles.collect(_[i])) }
+    }
+
+    // Where a step sequence is, for its Sync (`sync`: a note value in
+    // quarters, or Groups, 1 bar or 2 bars of gridSyncs), on `grid`
+    // (gridNow): [the step, counted from the loop's start, its length in
+    // quarters]. Every cycle of the bars starts a step: a note value that
+    // does not fill one evenly ends its last step short (quarters in 7/8:
+    // 1, 1, 1, 1/2).
+    *gridStep { |sync, grid|
+        var g = grid ?? { this.gridNow };
+        var pos = g[\pos], cycleQ = g[\cycleQ], note = sync.clip(0.0625, 8);
+        var x = pos.mod(cycleQ), n = (cycleQ / note).ceil.max(1), j = (x / note).floor.min(n - 1);
+        var steps = [
+            [((pos / cycleQ).floor * n) + j, ((j + 1) * note).min(cycleQ) - (j * note)]
+        ] ++ [g[\groups], g[\bars], g[\pairs]].collect { |seg| [seg[0], seg[2]] };
+        var which = (sync - 100).round.clip(0, 3);
+        ^(0 .. 1).collect { |i| Select.kr(which, steps.collect(_[i])) }
+    }
+
+    // ---- The Envelope Filter's steps ---------------------------------------
+    // (2026-12-16; roadmap item 21.4, FX sequences, for one setting.) Up to
+    // 16 values, semitones off Frequency, one a step on the loop's grid
+    // (gridStep: a note value, a beat group, a bar, two bars, from bar 1).
+    // Steps of them play, then the first again, and every pass of the loop
+    // starts at the first: the lane reads as the loop, left to right. Glide
+    // slides into a step over its share of it; Step Amt scales them all;
+    // In key puts the stepped cutoff on the loop key's nearest note
+    // (keySnapped). The values are settings like any (filterStep1 ..16):
+    // presets, Random, Reset and the AI have them; the Effects pane draws
+    // them as one lane (their `lane`), and the MIDI map leaves them out.
+
+    *filterStepSlots { ^16 }
+    // The lanes the Effects pane draws (a row's `lane`): the setting that
+    // says how many of a lane's values play.
+    *laneCount { |lane| ^(filterSteps: \filterStepCount)[lane] }
+    *laneTitle { |lane| ^(filterSteps: "Cutoff steps")[lane] ? lane.asString }
+    *filterStepNames { ^(1 .. this.filterStepSlots).collect { |i| ("filterStep" ++ i).asSymbol } }
+    *filterStepSyncs {
+        ^[[0.25, "1/16"], [1 / 3, "1/8 T"], [0.5, "1/8"], [2 / 3, "1/4 T"], [0.75, "1/8 D"], [1, "1/4"],
+            [1.5, "1/4 D"], [2, "1/2"], [4, "1/1"]] ++ this.gridSyncs.keep(3)
+    }
+
+    // The step playing (0-based) and the step's length in quarters.
+    *filterStepAt { |grid|
+        var st = this.gridStep(\filterStepSync.kr(101), grid);
+        ^[st[0].mod(\filterStepCount.kr(16).round.clip(1, this.filterStepSlots)), st[1]]
+    }
+
+    // Frequency as the steps set it, at control rate. The step playing goes
+    // to the language on every change (/megaSAFxStep, MegaSA's \fxStep),
+    // for the lane's playhead.
+    *filterStepped { |grid|
+        var at = this.filterStepAt(grid);
+        var semis = Select.kr(at[0], this.filterStepNames.collect { |n| n.kr(0) });
+        var glide = \filterStepGlide.kr(0) * at[1] * \beatDur.kr(0.6, 0.4);
+        // A straight slide (Lag's curve gets there in its first quarter).
+        var slid = VarLag.kr(semis, glide.max(0.001), warp: \lin);
+        var freq = \filterFreq.kr(311.094842) * (2 ** ((slid * \filterStepAmount.kr(1)) / 12));
+        SendReply.kr(Changed.kr(at[0]) + Impulse.kr(0), '/megaSAFxStep', at[0]);
+        ^Select.kr(\filterStepKey.kr(0) > 0, [freq, this.keySnapped(freq)])
+    }
+
+    // A frequency on the nearest note of the loop's key, in its tuning
+    // (keyControls); with no key heard, on the nearest semitone.
+    *keySnapped { |freq|
+        var tune = \keyTune.kr(0);
+        var r = (freq.cpsmidi - tune).round;
+        ^(r + Select.kr(r.mod(12), \keySnap.kr(0 ! 12)) + tune).midicps
+    }
+
+    // The loop's key (LoopKey.keyOf's Event, nil for none) as controls,
+    // which MegaSA sends with the grid: \keySnap, for each pitch class the
+    // semitones to the key's nearest note (the lower on a tie), and
+    // \keyTune, the key's tuning in semitones (its cents / 100).
+    *keyControls { |key|
+        var pcs = (key !? { |k| k[\pcs] }) ? [];
+        var order = (-6 .. 6).sort { |a, b| (a.abs < b.abs) or: { (a.abs == b.abs) and: { a < b } } };
+        var snap = (0 .. 11).collect { |pc|
+            if(pcs.isEmpty) { 0 } { order.detect { |o| pcs.includes((pc + o).mod(12)) } }
+        };
+        ^[\keySnap, snap, \keyTune, ((key !? { |k| k[\cents] }) ? 0) / 100]
     }
 
     // PitchLoop89 as its rack ("pitchloop 7er") plays it: two voices reading
@@ -704,6 +936,9 @@ MegaSAFx {
     //   followsTempo  it reads \beatDur, which each chain's group is sent
     //   followsPhase  it reads \phaseBus, the loop's phase bus, which each
     //                 chain's group is sent once a Looper is attached
+    //   followsGrid   it reads the loop's grid (gridControls: its beat
+    //                 groups and bars), which each chain's group is sent with
+    //                 every reading
     //   keyed         its dsp listens to a key (keySignal): it reads
     //                 \keyBuses, the busses of keyTracks' chains, which its
     //                 synth is given as it starts
@@ -753,10 +988,11 @@ MegaSAFx {
                 dsp: { |sig| this.delay(sig) },
                 memBytes: { |sr| this.lineBytes((2.7 * sr) + 1) * 4 },
                 latency: none),
-            (key: \filter, track: \guitar, width: \mono, followsTempo: true, sleeps: true,
-                blurb: "A filter your picking and a synced LFO move.",
+            (key: \filter, track: \guitar, width: \mono, followsTempo: true, followsPhase: true, followsGrid: true,
+                sleeps: true, keyed: true,
+                blurb: "A filter your picking, or another chain's, an LFO and steps on the loop's grid move.",
                 mainKnobs: [\filterFreq, \filterRes, \filterEnvAmount, \filterLfoAmount],
-                dsp: { |sig| this.filter(sig) },
+                dsp: { |sig, bus| this.filter(sig, bus) },
                 memBytes: { |sr| 0 },
                 latency: none),
             (key: \pitchLoop, track: \guitar, width: \mono, followsTempo: false,
@@ -957,10 +1193,11 @@ MegaSAFx {
 
     // What Random leaves where it is: the levels an effect ends on, and the
     // Auto Filter's makeup gain (up to 26 dB), so a draw changes the sound
-    // and not how loud it leaves the effect; and the Compressor's Key, which
-    // chain it listens to, the player's routing rather than its sound. The
+    // and not how loud it leaves the effect; and the Compressor's and the
+    // Envelope Filter's Key, which chain they listen to, the player's
+    // routing rather than its sound. The
     // feedbacks stop at 90 % and are softened, so none of them can run away.
-    *randomKeeps { ^#[\filterMakeup, \filterOutput, \pitchLoopOutput, \echoOutput, \saturatorOutput,
+    *randomKeeps { ^#[\filterMakeup, \filterOutput, \filterKey, \pitchLoopOutput, \echoOutput, \saturatorOutput,
         \eqOutput, \compressorMakeup, \compressorKey, \noiseGateThreshold, \noiseGateRange, \freezeDry,
         \octaveDownDry] }
 
@@ -1077,6 +1314,17 @@ MegaSAFx {
             (fx: \filter, name: \filterRelease, label: "Release", units: " ms", scale: 1000,
                 spec: ControlSpec(0.01, 3, \exp, 0, 0.25),
                 tip: "How fast the envelope lets go after a note: 250 ms by default."),
+            (fx: \filter, name: \filterKey, label: "Key",
+                spec: ControlSpec(0, this.keyTracks.size, \lin, 1, 0),
+                choices: [[0, "Itself"], [1, "Instrument"], [2, "Instrument 2"], [3, "Loop"], [4, "Drums"], [5, "Synth"]],
+                tip: "Whose playing opens the filter: itself by default, or another chain as it\n"
+                    "leaves its effects. Keyed by instrument 2, the bass's picking moves the\n"
+                    "guitar's filter; by the drums (Key Filter about 100 Hz), it opens on the\n"
+                    "kick; by the loop, it breathes with the take while you rest."),
+            (fx: \filter, name: \filterKeyFilter, label: "Key Filter", units: " Hz",
+                spec: ControlSpec(40, 20000, \exp, 0, 20000),
+                tip: "Cuts the key above this, 24 dB an octave, so only its lows open the\n"
+                    "filter: about 100 Hz leaves the kick. Out at 20 kHz, the default."),
             (fx: \filter, name: \filterLfoWave, label: "LFO Wave",
                 spec: ControlSpec(0, 7, \lin, 1, 4),
                 choices: [[0, "Sine"], [1, "Triangle"], [2, "Saw"], [3, "Square"], [4, "Ramp Up"],
@@ -1087,18 +1335,53 @@ MegaSAFx {
                 tip: "How far the LFO moves the filter: 89 % by default.\n"
                     "100 % is 3 octaves each way."),
             (fx: \filter, name: \filterLfoBeats, label: "LFO Sync",
-                spec: ControlSpec(0, 8, \lin, 0, 1),
+                spec: ControlSpec(0, this.gridSyncs.last[0], \lin, 0, 1),
                 choices: [[0, "Free"], [0.0625, "1/64"], [1 / 12, "1/32 T"], [0.09375, "1/64 D"],
                     [0.125, "1/32"], [1 / 6, "1/16 T"], [0.1875, "1/32 D"], [0.25, "1/16"],
                     [1 / 3, "1/8 T"], [0.375, "1/16 D"],
                     [0.5, "1/8"], [2 / 3, "1/4 T"], [0.75, "1/8 D"], [1, "1/4"], [4 / 3, "1/2 T"],
-                    [1.5, "1/4 D"], [2, "1/2"], [3, "1/2 D"], [4, "1/1"], [8, "2/1"]],
-                tip: "One LFO cycle per this note value at the loop's tempo: 1/4, one per beat,\n"
-                    "by default. Free runs at LFO Rate. It runs from its own phase, not\n"
-                    "locked to the bar."),
+                    [1.5, "1/4 D"], [2, "1/2"], [3, "1/2 D"], [4, "1/1"], [8, "2/1"]] ++ this.gridSyncs,
+                tip: "One LFO cycle per this note value, counted from the loop's bar 1, so\n"
+                    "every sweep starts on the beat: 1/4 by default. Groups: one a beat group\n"
+                    "(2+2+3 in 7/8); 1 bar, 2 bars, Loop: one that long, uneven bars too.\n"
+                    "Free runs at LFO Rate."),
             (fx: \filter, name: \filterLfoHz, label: "LFO Rate", units: " Hz",
                 spec: ControlSpec(0.05, 20, \exp, 0, 1.00031),
                 tip: "The LFO's speed while Sync is Free: 1 Hz by default."),
+            // The steps (filterStepped): five settings, then the sixteen
+            // values, which the Effects pane draws as one lane.
+            (fx: \filter, name: \filterStepAmount, label: "Step Amt", units: " %", scale: 100,
+                spec: ControlSpec(0, 1, \lin, 0, 1),
+                tip: "How far the steps move the cutoff: 100 % by default, each step's own\n"
+                    "value. Down to 0 fades them out. The steps all at 0, as they start,\n"
+                    "move nothing."),
+            (fx: \filter, name: \filterStepSync, label: "Step Sync",
+                spec: ControlSpec(this.filterStepSyncs.first[0], this.filterStepSyncs.last[0], \lin, 0, 101),
+                choices: this.filterStepSyncs,
+                tip: "One step per this, counted from the loop's bar 1: Groups by default, a\n"
+                    "step a beat group (2+2+3 in 7/8, a quarter in 4/4). 1 bar, 2 bars: one\n"
+                    "that long, uneven bars too. A note value that does not fill a bar ends\n"
+                    "its last step short, so every bar line starts a step."),
+            (fx: \filter, name: \filterStepCount, label: "Steps",
+                spec: ControlSpec(1, this.filterStepSlots, \lin, 1, this.filterStepSlots),
+                tip: "How many steps play before the first again: 16 by default. Every pass\n"
+                    "of the loop starts at the first, so the lane reads as the loop. 3 with\n"
+                    "Groups in 7/8: the same three steps in every bar."),
+            (fx: \filter, name: \filterStepGlide, label: "Glide", units: " %", scale: 100,
+                spec: ControlSpec(0, 1, \lin, 0, 0),
+                tip: "Slides into each step over this share of it: 0 by default, a jump."),
+            (fx: \filter, name: \filterStepKey, label: "In key",
+                spec: ControlSpec(0, 1, \lin, 1, 0), choices: [[0, "Off"], [1, "On"]],
+                tip: "On: the cutoff the steps set lands on the nearest note of the loop's\n"
+                    "key, in its tuning, so with Res up the filter sings the key (with no key\n"
+                    "heard, the nearest semitone). The envelope and the LFO move it from\n"
+                    "there: at 0 they keep it in tune. Off by default.")
+        ] ++ this.filterStepNames.collect { |name, i|
+            (fx: \filter, name: name, label: "Step " ++ (i + 1), units: " st", centered: true,
+                lane: \filterSteps, step: i,
+                spec: ControlSpec(-36, 36, \lin, 1, 0),
+                tip: "Step " ++ (i + 1) ++ ": semitones off Frequency while it plays, 0 by default.")
+        } ++ [
             (fx: \filter, name: \filterMakeup, label: "Makeup", units: " %", scale: 100,
                 spec: ControlSpec(0, 1, \lin, 0, 0),
                 tip: "Brings a quiet filtered sound back towards the instrument's level,\n"

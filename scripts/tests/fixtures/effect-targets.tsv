@@ -43,6 +43,8 @@ sa.fx.eqMid2Q	Mid 2 Q	EQ	Effects	continuous
 sa.fx.eqOutput	Output	EQ	Effects	continuous
 sa.fx.filterEnvAmount	Envelope	Envelope Filter	Effects	continuous
 sa.fx.filterFreq	Frequency	Envelope Filter	Effects	continuous
+sa.fx.filterKey	Key	Envelope Filter	Effects	choice
+sa.fx.filterKeyFilter	Key Filter	Envelope Filter	Effects	continuous
 sa.fx.filterLfoAmount	LFO Amt	Envelope Filter	Effects	continuous
 sa.fx.filterLfoBeats	LFO Sync	Envelope Filter	Effects	choice
 sa.fx.filterLfoHz	LFO Rate	Envelope Filter	Effects	continuous
@@ -53,6 +55,11 @@ sa.fx.filterOutput	Output	Envelope Filter	Effects	continuous
 sa.fx.filterRelease	Release	Envelope Filter	Effects	continuous
 sa.fx.filterRes	Res	Envelope Filter	Effects	continuous
 sa.fx.filterSense	Sense	Envelope Filter	Effects	continuous
+sa.fx.filterStepAmount	Step Amt	Envelope Filter	Effects	continuous
+sa.fx.filterStepCount	Steps	Envelope Filter	Effects	step
+sa.fx.filterStepGlide	Glide	Envelope Filter	Effects	continuous
+sa.fx.filterStepKey	In key	Envelope Filter	Effects	choice
+sa.fx.filterStepSync	Step Sync	Envelope Filter	Effects	choice
 sa.fx.filterType	Type	Envelope Filter	Effects	choice
 sa.fx.freezeDry	Dry	Freeze	Effects	continuous
 sa.fx.freezeFade	Fade In	Freeze	Effects	continuous

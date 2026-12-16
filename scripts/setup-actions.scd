@@ -69,7 +69,7 @@
     };
     m !? {
         parts.put(\sa, (model: m,
-            skip: #[\fxParam, \latency, \tempo, \hold],
+            skip: #[\fxParam, \fxStep, \latency, \tempo, \hold],
             logged: #[\fx, \chain],
             state: { (chains: m.sessionInfo[\chains], mixer: ~actionsMixer.(m)) }.inEnvir));
         m.drums !? { |d|

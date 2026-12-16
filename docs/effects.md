@@ -30,7 +30,9 @@ setting it has.
   switched on they already hold the last moments of your playing.
 - **Tempo.** The Envelope Filter's LFO and the Tape Echo's times follow the
   loop's tempo, which every new reading sets. Their changes glide. The Slicer
-  and a synced Tremolo count the loop's beats from its first.
+  and a synced Tremolo count the loop's beats from its first; the Envelope
+  Filter's synced LFO and its steps count from bar 1, in beats, beat groups
+  or bars.
 - **Random** sets every setting at random but the output levels and the
   Envelope Filter's Makeup, so a new sound comes out about as loud.
   **Undo random** takes a draw back, settings you moved since included,
@@ -116,15 +118,50 @@ Variations: *long*, *short* and *delay*.
 
 ![The Envelope Filter panel](images/fx-filter.png)
 
-*Fig: Envelope Filter at its starting values.*
+*Fig: Envelope Filter at its starting values, six cutoff steps drawn.*
 
 A filter that your picking opens and an LFO sweeps in time with the loop.
 Every note opens it by how hard you play it, then it closes over the
-**Release**; the LFO moves it once a beat on top of that. At its defaults it
-is mostly a low-pass at 311 Hz, a dark quack that brightens on every pick.
+**Release**; the LFO moves it once a beat on top of that. Steps can move its
+cutoff on the loop's grid too. At its defaults it is mostly a low-pass at
+311 Hz, a dark quack that brightens on every pick.
 
 All its types are 24 dB per octave. *Morph*, the default, slides from
 low-pass through band-pass to high-pass as **Morph** goes from 0 to 100 %.
+
+- **The LFO on the loop's grid.** Synced, every sweep starts on its line:
+  the note values count from the loop's bar 1, so a 1/4 sweep starts on
+  every beat. **Groups** gives one sweep a beat group, the way the meter
+  falls: 2+2+3 in 7/8, a dotted quarter in 6/8, a quarter in 4/4. **1 bar**,
+  **2 bars** and **Loop** give one that long, uneven bars too (7+7+7+8 sweeps
+  three bars of seven eighths and one of eight). Every wave but Ramp Up
+  starts at its top, opening the filter on the line; Ramp Up starts at its
+  bottom and opens into the next one. With no loop playing, it counts from
+  when the effect started. At half-time it goes at the loop's pace.
+- **Another chain's playing.** **Key** chooses whose playing opens the
+  filter, as the Compressor's does: itself, or another chain as it leaves
+  its effects. Keyed by *Instrument 2*, the bass's picking moves the
+  guitar's filter; by *Drums*, with **Key Filter** at about 100 Hz, it
+  opens on every kick; by *Loop*, it breathes with the take while you rest.
+  **Envelope** and **Sense** set how far, as for your own picking.
+- **Steps on the meter.** Draw up to 16 steps in the **Cutoff steps** lane
+  under the knobs: each is how many semitones the cutoff sits off
+  **Frequency** while it plays. Click or drag to set one, drag across to
+  draw, double-click to put one back at 0. One step plays per **Step
+  Sync**, counted from the loop's bar 1: *Groups*, the default, gives one a
+  beat group (2+2+3 in 7/8, a quarter in 4/4); *1 bar* and *2 bars* follow
+  uneven bars too; a note value that does not fill a bar ends its last step
+  short, so every bar line starts a step. **Steps** of them play, then the
+  first again, and every pass of the loop starts at the first, so the lane
+  reads as the loop. *Steps 3* with *Groups* in 7/8: the same three steps in
+  every bar. While the effect is on, the step playing is framed. The
+  envelope and the LFO move the filter from where the steps put it. With
+  **In key** on, the stepped cutoff lands on the nearest note of the loop's
+  key, in its tuning: turn **Res** up and the envelope and LFO down, and
+  the filter sings the key's notes. As they start, every step is 0 and they
+  move nothing. Random draws steps too; the steps are kept with a sound and
+  a variation, as every setting is. The MIDI map has Step Amt, Step Sync,
+  Steps, Glide and In key, not the 16 values.
 
 | Setting | Range | Default | What it does |
 |---|---|---|---|
@@ -135,10 +172,18 @@ low-pass through band-pass to high-pass as **Morph** goes from 0 to 100 %.
 | **Envelope** | −100 to 100 % | +76 % | How far your picking moves the cutoff; 100 % is four octaves. Negative moves it down instead |
 | **Sense** | 0.5 to 30× | 3× | How hard a pick has to be to reach the top of the envelope. Higher reacts to softer playing |
 | **Release** | 10 ms to 3 s | 250 ms | How fast the envelope lets go after a note |
+| **Key** | Itself, Instrument, Instrument 2, Loop, Drums, Synth | Itself | Whose playing opens the filter: its own input, or another chain as it leaves its effects |
+| **Key Filter** | 40 Hz to 20 kHz | 20 kHz (out) | Cuts the key above it, 24 dB an octave, so only its lows open the filter |
 | **LFO Wave** | Sine, Triangle, Saw, Square, Ramp Up, Ramp Down, Wander, S&H | Ramp Up | The LFO's shape. Saw falls fast and settles; Ramp Down falls in a straight line. Wander glides at random; S&H jumps at random |
 | **LFO Amt** | 0 to 100 % | 89 % | How far the LFO moves the cutoff; 100 % is three octaves each way |
-| **LFO Sync** | Free, 1/64 to 2/1 | 1/4 | One LFO cycle per this note value at the loop's tempo, triplets (T) and dotted (D) too. It runs from its own phase, not from the bar line |
+| **LFO Sync** | Free, 1/64 to 2/1, Groups, 1 bar, 2 bars, Loop | 1/4 | One LFO cycle per this note value, counted from the loop's bar 1, triplets (T) and dotted (D) too; or one a beat group, a bar, two bars or the whole loop |
 | **LFO Rate** | 0.05 to 20 Hz | 1 Hz | The LFO's speed while Sync is Free |
+| **Step Amt** | 0 to 100 % | 100 % | How far the steps move the cutoff. Down to 0 fades them out |
+| **Step Sync** | 1/16 to 1/1, Groups, 1 bar, 2 bars | Groups | One step per this note value, counted from the loop's bar 1, triplets (T) and dotted (D) too; or one a beat group, a bar or two bars |
+| **Steps** | 1 to 16 | 16 | How many steps play before the first again |
+| **Glide** | 0 to 100 % | 0 % | Slides into each step over this share of it, in a straight line; 0 jumps |
+| **In key** | Off, On | Off | Puts the stepped cutoff on the nearest note of the loop's key (no key heard: the nearest semitone) |
+| **Cutoff steps** | −36 to +36 semitones, 16 of them | 0 | The lane: each step's semitones off Frequency while it plays |
 | **Makeup** | 0 to 100 % | 0 % | Brings a quiet filtered sound back towards the instrument's level, by up to 26 dB |
 | **Output** | −24 to 0 dB | 0 dB | The level after a soft clip |
 

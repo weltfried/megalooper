@@ -494,8 +494,9 @@ back at full speed, the drums with it, on the boundary after it.
   grid. The **grains** scan as the loop moves, and their pulse at full morph
   is the loop's pulse, twice as long; their pitch is their own, as granular
   pitch always is. A **dissolve** counts its bars at the speed it starts at.
-  The **Slicer** and **Tremolo** go at the loop's pace; the Tape Echo's and
-  the Envelope Filter's beat, and a plugin's tempo, stay at full tempo.
+  The **Slicer**, **Tremolo** and the Envelope Filter's synced LFO and steps go
+  at the loop's pace; the Tape Echo's beat and a plugin's tempo stay at full
+  tempo.
 - **Not with it:** overdub, Rec next loop, multiply and undo are refused at
   half-time, and half-time is refused while you overdub, record the next loop,
   while the cutter is starting or a dissolve runs. The footer says why. With

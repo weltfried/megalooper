@@ -508,12 +508,29 @@ if(MegaFiles.rootOverride.isNil or: { MegaFiles.rootOverride != ~tTrapRoot }) {
 };
 
 // A synth's starting controls, from the /s_new the stub was sent for it (an
-// Event, empty if none was sent).
+// Event, empty if none was sent). An array control, which goes out in
+// scsynth's bracket form ($[ ... $]: a keyed device's \keyBuses), is read
+// back as one array.
 ~tStartArgs = { |srv, node|
     var id = node !? { |n| n.nodeID };
     var msg = id !? { (srv[\writes] ?? { srv[\msgs].collect { |m| [0, m] } })
         .collect(_[1]).detect { |m| (m[0] == 9) and: { m[2] == id } } };
-    (msg !? { |m| ().putPairs(m.copyToEnd(5)) }) ? ()
+    var out = (), i = 5, vals;
+    msg !? { |m|
+        while { i < (m.size - 1) } {
+            if(m[i + 1] == $[) {
+                vals = List.new;
+                i = i + 2;
+                while { (i < m.size) and: { m[i] != $] } } { vals.add(m[i]); i = i + 1 };
+                out.put(m[i - vals.size - 2], vals.asArray);
+                i = i + 1;
+            } {
+                out.put(m[i], m[i + 1]);
+                i = i + 2;
+            };
+        };
+    };
+    out
 };
 
 // Delete a folder ~tTempPath named, with everything in it. Only ever under

@@ -70,8 +70,9 @@ Routine {
         tick.();
         ok.(key ++ ": one widget per setting", ~effectsWidgets.size == MegaSAFx.paramsOf(key).size,
             ~effectsWidgets.keys.asArray.asString);
+        // (A lane's values have their lane, not a readout each.)
         ok.(key ++ ": every readout shows the model's value",
-            MegaSAFx.paramsOf(key).every { |p|
+            MegaSAFx.paramsOf(key).reject { |p| p[\lane].notNil }.every { |p|
                 ~effectsWidgets[p[\name]][\readout].string == ~effectsFormat.(p, m.fxParam(p[\name]))
             });
         ok.(key ++ ": its tile is the selected one, outlined in ink and saying so",
@@ -215,6 +216,55 @@ Routine {
     };
     m.removeDevice(\slicer);
     tick.();
+
+    // The Envelope Filter's steps (2026-12-16): sixteen settings drawn as
+    // one lane under the knobs, set by a click or a drag, painted back by
+    // the model, the step playing framed from MegaSA's \fxStep.
+    "== the filter's steps, a lane ==".postln;
+    {
+        var lane, h, cell, y, node = m.fxNode(\filter), knobs;
+        ~effectsSelect.(\filter);
+        tick.();
+        lane = ~effectsLaneViews[\filterSteps];
+        knobs = MegaSAFx.paramsOf(\filter).reject { |p| p[\lane].notNil };
+        ok.("the filter's editor draws its sixteen steps as one lane, a knob for each other setting",
+            lane.notNil and: { MegaSAFx.filterStepNames.every { |n| ~effectsWidgets[n][\lane] === lane } }
+                and: { knobs.every { |p| ~effectsWidgets[p[\name]][\lane].isNil } },
+            (lane !? { |v| v.bounds }).asString);
+        ok.("...the lane sixteen cells wide", lane.notNil and: { lane.bounds.width == (~effectsLaneCell * 16) },
+            (lane !? { |v| v.bounds.width }).asString);
+        if(lane.notNil) {
+            h = ~effectsLaneHeight;
+            cell = ~effectsLaneCell;
+            // A click a quarter of the way down the third cell: +18 st.
+            y = h / 4;
+            lane.mouseDownAction.value(lane, (2 * cell) + 10, y, 0, 0, 1);
+            tick.();
+            ok.("a click in the lane sets its step: a quarter down the third cell, +18 st",
+                m.fxParam(\filterStep3) == ((((h / 2) - y) / ((h / 2) - 2)) * 36).round, m.fxParam(\filterStep3).asString);
+            ok.("...which reaches the filter", lastSet.(node, \filterStep3) == m.fxParam(\filterStep3),
+                lastSet.(node, \filterStep3).asString);
+            // A drag across four cells, near the bottom: each one low.
+            (4 .. 7).do { |i| lane.mouseMoveAction.value(lane, (i * cell) + 20, h - 3) };
+            tick.();
+            ok.("a drag across draws each cell it crosses", (5 .. 8).every { |i|
+                m.fxParam(("filterStep" ++ i).asSymbol) <= -34 },
+                (5 .. 8).collect { |i| m.fxParam(("filterStep" ++ i).asSymbol) }.asString);
+            lane.mouseDownAction.value(lane, (2 * cell) + 10, 5, 0, 0, 2);
+            tick.();
+            ok.("a double-click puts its step back at 0", m.fxParam(\filterStep3) == 0, m.fxParam(\filterStep3).asString);
+            // Painted from the model and from the synth's step, without a fault.
+            m.setFxParam(\filterStep16, -12);
+            m.prStepHeard(node.nodeID, 4);
+            tick.();
+            lane.refresh;
+            tick.();
+            ok.("the model and the step playing repaint it", lane.isClosed.not and: { m.fxSteps[\filter] == 4 });
+            m.resetFx(\filter);
+            tick.();
+            ok.("Reset puts every step back at 0", MegaSAFx.filterStepNames.every { |n| m.fxParam(n) == 0 });
+        };
+    }.value;
 
     "== the footswitches ==".postln;
     MegaSAFx.keys.do { |key|
