@@ -279,6 +279,15 @@ LooperSynthDefs {
     *gravitySkip { ^0.06 }
     *gravityGuard { ^0.01 }
 
+    // Cloud's own drift of the read point at the drone end (granularGraph),
+    // seconds either way at morph 0, none at 1. Until 1.21 it was 0.005 of
+    // the buffer, written when the buffer held 30 s: 150 ms. Loops up to 5
+    // minutes (80094ce) made the buffer ten times as long and the drift with
+    // it, 1.5 s, so a frozen drone wandered around its Position and past the
+    // loop's ends (heard on the rig, 2026-12-15). Seconds now, whatever the
+    // buffer holds.
+    *droneJitter { ^0.15 }
+
     // The granular voice's graph (loadSynthDefs adds it as \looperGranular), a
     // class method as engineGraph is, so a render can build it with no
     // Looper (scripts/sa/nrt-grains.scd).
@@ -344,7 +353,7 @@ LooperSynthDefs {
             // (docs/dev/rc600-picks.md, 3b). Morph's share of the scan moves as
             // the loop does; `scan`, the player's own drift, does not.
             var scanRate = ((m * rate) + Lag.kr(scan, 0.1)) / loopDur;
-            var jitterAmt = (1 - m) * 0.005;
+            var jitterAmt = (1 - m) * LooperSynthDefs.droneJitter / bufSecs;
             var sprayAmt = Lag.kr(sprayMs.max(0), 0.1) / 1000 / bufSecs;
             // The scan pointer. `freeScan` is what this always was: a phasor at
             // scanRate from wherever the synth was spawned. At morph 1 that is
@@ -375,8 +384,9 @@ LooperSynthDefs {
             var lock      = (enginePos - onePass).wrap(-0.5, 0.5) * locked;
             var freeScan  = LFSaw.kr(scanRate, 1).range(0, 1);
             var scanPhase = (freeScan + (m * lock)).wrap(0, 1);
-            var jitter = LFNoise2.kr(20).range(jitterAmt.neg, jitterAmt)
-                + (LFNoise0.kr(grainRate) * sprayAmt);
+            // The drone end's drift (droneJitter), then Spray, per grain.
+            var drift = LFNoise2.kr(20).range(jitterAmt.neg, jitterAmt);
+            var jitter = drift + (LFNoise0.kr(grainRate) * sprayAmt);
             // Wrapped, so Position offsets WITHIN the loop region and can never
             // walk the pointer off its end into the rest of the buffer. Spray is
             // added outside the wrap on purpose: blurring across the loop seam is
@@ -408,7 +418,13 @@ LooperSynthDefs {
             // on a loop of clicks and sines, 2026-12-13).
             var lead = 0.75 * winF;
             var readF = frac0 * loopFrames;
-            var q = (readF + lead).wrap(0, loopFrames);
+            // The drift is part of where a grain would read: gravity places a
+            // grain from there, so the drift moves which note a grain falls
+            // in, not where in it the grain lands. Added after, it took grains
+            // off the attacks and the tails again (at -1 the attacks 2.6 dB
+            // under 0's instead of 12, with the drift's 150 ms; measured
+            // 2026-12-15). Spray stays on top: the player's own blur.
+            var q = (readF + (drift * bufFrames) + lead).wrap(0, loopFrames);
             var gj = IndexInBetween.kr(gTable, q).floor;
             var ga = Index.kr(gTable, gj), gb = Index.kr(gTable, gj + 1);
             // Toward 1, a share of the grains, as large as gravity, reads the

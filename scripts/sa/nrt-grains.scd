@@ -230,7 +230,11 @@ if(sf.isNil) {
     // with the engine's slice table on them. Cloud at morph 0, Scan 0.5,
     // Size 0.25; the clicks' energy (the first difference, dB) by gravity.
     // Measured 2026-12-13: -40.2 at -1, -27.5 at -0.25, -23.0 at 0, -18.9 at
-    // 0.5, -16.6 at 1. The margins are half the steps or less.
+    // 0.5, -16.6 at 1. The margins are half the steps or less. 2026-12-15,
+    // the drone's drift 150 ms (LooperSynthDefs.droneJitter; in this 2 s
+    // buffer it had been 10 ms) and gravity placing grains from it: -40.9,
+    // -30.1, -23.2, -18.5, -16.2. With the drift added after gravity, -1 was
+    // 2.6 dB under 0 and 1 2.6 above.
     "-- onset gravity".postln;
     {
         var gDur = 8, notes = [0.1, 0.6, 1.1, 1.6], padded, gCases, gChans, gScore, gData, gn, clicks, c;

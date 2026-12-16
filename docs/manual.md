@@ -1285,7 +1285,8 @@ One parameter, **Morph** (Perform's Grains column and the Grains' Blend
 section; CC 118 in keys-and-knobs), slides between two poles:
 
 - **Morph = 0** — Frozen drone: long (~0.4 s) grains, heavily overlapped, with
-  a static pointer plus tiny jitter. A smear of one moment in the loop.
+  a static pointer that drifts slowly by up to 150 ms either way. A smear of
+  one moment in the loop. (For a looser smear, turn up Spray.)
 - **Morph = 1** — Pulsed scan: grain window equals the detected `tau` (one
   beat), no overlap, pointer scans through the loop region in one full pass
   per `loopDur`. Grain N reads from beat N of the recording, so the rhythm of

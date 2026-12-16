@@ -102,7 +102,12 @@ var baseline = (
     // 18; docs/dev/onset-gravity.md), the read point toward the notes'
     // attacks or into their tails from the engine's slice table. Deliberate —
     // at gravity 0 it adds exactly nothing; nrt-grains.scd checks gravity.
-    'looperGranular':        [ 11904, 591860000 ]
+    // Moved 2026-12-15 from [ 11904, 591860000 ]: the drone's drift in
+    // seconds (LooperSynthDefs.droneJitter, 150 ms, as the 30 s buffer made
+    // it until 1.21; the 5-minute one made it 1.5 s) and gravity placing
+    // grains from the drifted read point. Deliberate — on a 30 s buffer at
+    // gravity 0 the read point drifts as before 1.21 (measured alike).
+    'looperGranular':        [ 12031, 936447502 ]
 );
 // Defined here rather than leaning on ArrayedCollection:hash, so the
 // fingerprint is fixed by this file and cannot shift under the test.
