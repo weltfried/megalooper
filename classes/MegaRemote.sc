@@ -228,6 +228,7 @@ MegaRemote {
             { command == "save_cutter_preset" } { this.saveCutterPreset(args) }
             { command == "load_drum_preset" } { this.loadDrumPreset(args) }
             { command == "load_synth_preset" } { this.loadSynthPreset(args) }
+            { command == "save_brief" } { this.saveBrief(args) }
             { this.class.failure("no command " ++ command.asString.quote ++ "; there are "
                 ++ this.class.commands.join(", ")) }
         } { |err| this.class.failure("megalooper failed to answer: " ++ err.errorString) }
@@ -235,7 +236,8 @@ MegaRemote {
 
     *commands { ^#["ping", "context", "describe", "set_drum_pattern", "set_synth", "set_chain", "set_grains",
         "set_cutter", "revert", "save_drum_preset", "save_synth_preset", "save_sound", "save_grains_preset",
-        "save_cutter_preset", "load_drum_preset", "load_synth_preset", "list_sets", "get_set", "get_set_state"] }
+        "save_cutter_preset", "load_drum_preset", "load_synth_preset", "list_sets", "get_set", "get_set_state",
+        "save_brief"] }
 
     *success { |result| ^this.obj([\ok, true, \result, result]) }
     *failure { |why| ^this.obj([\ok, false, \error, why]) }
@@ -829,6 +831,51 @@ MegaRemote {
         if(slug.isNil) { ^this.class.failure("the preset was not written (the post window says why)") };
         this.prSay(src, "The AI saved the drums as " ++ slug.quote);
         ^this.class.success(this.class.obj([\saved, slug, \path, drums.presetPath(dir, name)]))
+    }
+
+    // ---- briefs ------------------------------------------------------------------
+    // A brief: the players' standing instructions for the AI in a set ("bring
+    // in the drums on our second take's second pass"), kept in megalooper's
+    // briefs folder, one JSON file each (format "megalooper brief": name,
+    // description, text). The bridges offer the folder's briefs to the AI app
+    // as its prompts, read straight from the files so the app's menu has
+    // them with megalooper closed; the AI writes them here when the players
+    // ask (roadmap item 25, idea 11, 2026-12-17). megalooper ships one
+    // (presets/briefs), copied once into a user folder that has none.
+    *briefFormat { ^"megalooper brief" }
+    *briefNameMax { ^80 }
+    *briefTextMax { ^20000 }
+
+    // A brief saved: its name, its whole text and a line on what it does
+    // (the menu's description). A name taken is refused unless `overwrite`
+    // is true.
+    saveBrief { |args|
+        var src = source.value, dir = src !? { |s| s[\briefsDir] }, name, text, about, path, why;
+        name = args !? { |a| a.at("name") };
+        text = args !? { |a| a.at("text") };
+        about = args !? { |a| a.at("description") };
+        if(name.isKindOf(String).not or: { name.stripWhiteSpace.isEmpty }) { ^this.class.failure("name the brief") };
+        name = name.stripWhiteSpace;
+        if(name.size > this.class.briefNameMax) {
+            ^this.class.failure("a brief's name is " ++ this.class.briefNameMax ++ " characters at most")
+        };
+        if(text.isKindOf(String).not or: { text.stripWhiteSpace.isEmpty }) { ^this.class.failure("give the brief's whole text") };
+        if(text.size > this.class.briefTextMax) {
+            ^this.class.failure("a brief is " ++ this.class.briefTextMax ++ " characters at most")
+        };
+        if(about.notNil and: { about.isKindOf(String).not }) { ^this.class.failure("description is a line of text") };
+        if(dir.isNil) { ^this.class.failure("there is no folder for briefs") };
+        if(File.exists(dir).not) { File.mkdir(dir) };
+        path = MegaFiles.presetPath(dir, name);
+        if(File.exists(path) and: { (args.at("overwrite") == true).not }) {
+            ^this.class.failure("there is a brief " ++ MegaFiles.presetSlug(name).quote
+                ++ " already; overwrite: true replaces it")
+        };
+        why = MegaFiles.writeEvent(path, (version: 1, name: name, description: (about ? "").stripWhiteSpace, text: text),
+            this.class.briefFormat, [\version, \name, \description, \text]);
+        if(why.notNil) { ^this.class.failure("the brief was not written: " ++ why) };
+        this.prSay(src, "The AI saved the brief " ++ name.quote);
+        ^this.class.success(this.class.obj([\saved, MegaFiles.presetSlug(name), \name, name, \path, path]))
     }
 
     // JSON values as sclang's patterns hold them: an object an Event with

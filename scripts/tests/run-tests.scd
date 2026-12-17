@@ -79,6 +79,7 @@ var files = [
     "test-megaremote.scd",
     "test-megaremote-sets.scd",
     "test-megaremote-presets.scd",
+    "test-megaremote-briefs.scd",
     "test-sa-sounds.scd",
     "test-megasa-levels.scd",
     "test-megasa-plugins.scd",

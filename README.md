@@ -173,6 +173,7 @@ folder:
 | `settings.json` | Your choices: the audio devices and inputs, the MIDI map each rig uses, which MIDI inputs megalooper listens to, the theme, the help lines, AI apps on or off |
 | `calibration.json` | What the Calibrate view found, per audio setup (devices and buffer) or rig of yours |
 | `remote.json`, `remote/` | While AI apps are let in: how one reaches megalooper ([AI apps](docs/ai.md)) |
+| `briefs/` | Your briefs for the AI, offered in its prompt menu ([Briefs](docs/ai.md#briefs-your-instructions-kept-in-megalooper)) |
 | `megalooper.mcpb` | The Claude Desktop extension, made when you press **Install in Claude Desktop** |
 
 The launcher keeps the rig you last picked in

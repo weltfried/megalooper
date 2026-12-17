@@ -205,23 +205,47 @@ To build such a workflow:
   first time after the take). Say which you mean.
 - **Try it in a rehearsal first**, with **↶ Revert AI change** within reach.
 
+### Briefs: your instructions, kept in megalooper
+
+A **brief** is what you tell the AI before a set: what to watch and what to
+do. megalooper keeps your briefs, and the AI app offers them in its prompt
+menu: in Claude Desktop, the **+** button by the message box, then
+**megalooper**. Pick one at the start of a conversation, add anything for
+tonight ("use the drum preset drive"), and send it. The menu reads them from
+megalooper's folder, so it has them even with megalooper closed.
+
+The AI writes them for you:
+
+- **"Save this as our drums brief"** after you have worked one out in a
+  conversation. It writes the brief in megalooper's own words for the loop
+  (takes, passes, a Clear…), so it means one thing, and asks when your words
+  could mean more than one gesture.
+- **"Change the drums brief so it waits one more pass"** after a rehearsal.
+  It saves the whole new text over the old one, once you have said yes.
+
+A brief it saves is in the menu at once, or after the app is restarted.
+Your briefs are files in megalooper's folder, `briefs/` beside your presets;
+delete one there to take it out of the menu.
+
 ### Bringing the drums in
 
-Paste a brief like this at the start of a conversation, with the name of
-one of your drum presets in it:
+megalooper ships one brief, **Bringing in the drums**: it waits for your
+second take and brings the drums in on its second pass. Pick it, name a drum
+preset in your message, and send:
 
 ```
 Tonight you bring in the drums. Read megalooper's context every few
 seconds (get_context, parts loop and now).
 
-- When you start, note loop.takes.
+- When you start, note loop.takes. If we have not named a drum preset,
+  ask for one before we play.
 - We record a loop, clear it, and record another: each is a take, and
   raises loop.takes by one. A clear, an overdub, a multiply or a next
   loop is no take.
 - When the second take after you started plays (loop.takes is two
   more than you noted), wait for now.pass 2, its second time round,
-  then load the drum preset "<name>" with the drums on, whatever their
-  switch says now. Do it once.
+  then load our drum preset with the drums on, whatever their switch
+  says now. Do it once.
 - Then leave the drums alone unless we ask, and say in one line what
   you did.
 ```
@@ -230,7 +254,8 @@ The drums come in where the AI's look lands, a few seconds into that pass,
 on their own grid: a look takes seconds, and the drums start from the moment
 they are switched on. To bring them in as soon as the second loop plays,
 leave out the pass; after your first overdub instead, write "when
-loop.events has an overdubEnd after the first take".
+loop.events has an overdubEnd after the first take". Ask the AI to save your
+version as a brief of its own.
 
 ## Good to know
 
@@ -278,6 +303,7 @@ What the app is offered, for reference. You never call these yourself.
 | `list_sets` | The sets recorded before, newest first: each take's meter, what you changed |
 | `get_set` | One recorded set in full: every take and what it played, every reading armed, landed or cancelled; with Log every action, every change, and only some seconds of it if asked |
 | `get_set_state` | How everything was set at a second of a set recorded with Log every action |
+| `save_brief` | Save a brief, or change one, for the prompt menu |
 
 Every change is checked before anything happens: a request with one wrong
 part changes nothing. Values outside a setting's range are moved into it,

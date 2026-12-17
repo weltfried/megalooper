@@ -1,0 +1,7 @@
+{
+  "format": "megalooper brief",
+  "version": 1,
+  "name": "Bringing in the drums",
+  "description": "Waits for our second take, then brings in the drums on its second pass.",
+  "text": "Tonight you bring in the drums. Read megalooper's context every few seconds (get_context, parts loop and now).\n\n- When you start, note loop.takes. If we have not named a drum preset, ask for one before we play.\n- We record a loop, clear it, and record another: each is a take, and raises loop.takes by one. A clear, an overdub, a multiply or a next loop is no take.\n- When the second take after you started plays (loop.takes is two more than you noted), wait for now.pass 2, its second time round, then load our drum preset with the drums on, whatever their switch says now. Do it once.\n- Then leave the drums alone unless we ask, and say in one line what you did."
+}

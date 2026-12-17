@@ -27,7 +27,9 @@ was = MegaSANoteSeq.copyPattern(sa.drums.notes);
 sa.drums.setNotes(MegaRemote.mergePattern(was, (root: 5)));
 sa.saveSynthPreset(synthDir, "Peer Line");
 sa.drums.setNotes(was);
-remote = MegaRemote({ (looper: looper, sa: sa, profile: \sa, drumsPresetDir: drumsDir, synthPresetDir: synthDir) }).start;
+// Briefs saved go beside the handshake (the round trip lists them as prompts).
+remote = MegaRemote({ (looper: looper, sa: sa, profile: \sa, drumsPresetDir: drumsDir, synthPresetDir: synthDir,
+    briefsDir: ~tTrapRoot +/+ "briefs") }).start;
 // The reader waits for the whole path: it ends in remote.json.
 ready !? { |p| File.use(p, "w", { |f| f.write(MegaRemote.handshakePath) }) };
 Routine {

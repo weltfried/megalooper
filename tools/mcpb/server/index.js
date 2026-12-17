@@ -11,7 +11,11 @@
 // token, it reads from remote.json, which megalooper writes while AI APPS
 // is switched on in its Setup view (MEGALOOPER_REMOTE names another file).
 // The tools it offers are mcp-tools.json's: beside this file in the
-// extension, tools/mcp-tools.json in the repository.
+// extension, tools/mcp-tools.json in the repository. The players' briefs,
+// their standing instructions for the AI in a set, it offers as MCP prompts,
+// read from the briefs folder in megalooper's folder (MEGALOOPER_BRIEFS names
+// another), so the app's menu has them with megalooper closed; after the AI
+// saves one (save_brief) the app is told the list changed.
 'use strict';
 
 const crypto = require('crypto');
@@ -28,6 +32,10 @@ const TOOL_NAMES = SPEC.tools.map((t) => t.name);
 const PASSED_ON = new Set(SPEC.passedOn);
 const ALWAYS_KEPT = new Set(['format', 'version', 'profile', 'standalone', 'tempo', 'aiChanges', 'aiChangeLabels']);
 const REPLY_TIMEOUT = Number(process.env.MEGALOOPER_REPLY_TIMEOUT) || 10;
+// What a brief file says it is (MegaRemote.briefFormat), and the newest
+// version this bridge reads.
+const BRIEF_FORMAT = 'megalooper brief';
+const BRIEF_NEWEST = 1;
 const POLL_MS = 20;
 
 class NotReachable extends Error {}
@@ -136,6 +144,63 @@ async function ask(command, args) {
   return reply.result;
 }
 
+// ---- the briefs, as prompts ---------------------------------------------------------
+
+function briefsDir() {
+  return process.env.MEGALOOPER_BRIEFS || path.join(userRoot(), 'briefs');
+}
+
+// The briefs in the folder, {slug: brief}; a file that is no brief, or one
+// from a newer megalooper, is left out.
+function readBriefs() {
+  const out = {};
+  let names;
+  try {
+    names = fs.readdirSync(briefsDir()).sort();
+  } catch (e) {
+    return out;
+  }
+  for (const fn of names) {
+    if (!fn.endsWith('.json')) continue;
+    let b;
+    try {
+      b = JSON.parse(fs.readFileSync(path.join(briefsDir(), fn), 'utf8'));
+    } catch (e) {
+      continue;
+    }
+    if (!b || typeof b !== 'object' || Array.isArray(b) || b.format !== BRIEF_FORMAT) continue;
+    const version = 'version' in b ? b.version : 1;
+    if (!Number.isInteger(version) || version > BRIEF_NEWEST) continue;
+    if (typeof b.text !== 'string' || !b.text.trim()) continue;
+    out[fn.slice(0, -'.json'.length)] = b;
+  }
+  return out;
+}
+
+// A brief as prompts/list has it: its file's slug, its name, its line.
+function promptOf(slug, brief) {
+  const name = typeof brief.name === 'string' && brief.name.trim() ? brief.name : slug;
+  const about = typeof brief.description === 'string' ? brief.description.trim() : '';
+  return { name: slug, title: name, description: about || `A brief for the AI: ${name}` };
+}
+
+function listPrompts() {
+  const lower = (s) => s.toLowerCase();
+  return Object.entries(readBriefs()).map(([s, b]) => promptOf(s, b))
+    .sort((a, b) => (lower(a.title) < lower(b.title) ? -1 : lower(a.title) > lower(b.title) ? 1
+      : a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+// A brief as prompts/get has it, or null when there is none of that name.
+function getPrompt(name) {
+  const briefs = readBriefs();
+  if (typeof name !== 'string' || !Object.prototype.hasOwnProperty.call(briefs, name)) return null;
+  return {
+    description: promptOf(name, briefs[name]).description,
+    messages: [{ role: 'user', content: { type: 'text', text: briefs[name].text } }],
+  };
+}
+
 // ---- the tools ----------------------------------------------------------------------
 
 // The text of a tool's answer, and whether it is an error.
@@ -165,7 +230,8 @@ async function callTool(name, args) {
 const result = (id, r) => ({ jsonrpc: '2.0', id, result: r });
 const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
-// The response to one message, or null for a notification.
+// The response to one message, or null for a notification; an array when a
+// notification follows it (a brief saved: the prompts changed).
 async function handle(msg) {
   if (!msg || typeof msg !== 'object' || Array.isArray(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     return error(msg && typeof msg === 'object' && !Array.isArray(msg) && 'id' in msg ? msg.id : null, -32600, 'Invalid Request');
@@ -177,7 +243,7 @@ async function handle(msg) {
     const asked = params.protocolVersion;
     return result(id, {
       protocolVersion: SPEC.protocolVersions.includes(asked) ? asked : SPEC.protocolVersions[0],
-      capabilities: { tools: { listChanged: false } },
+      capabilities: { tools: { listChanged: false }, prompts: { listChanged: true } },
       serverInfo: { name: SPEC.serverName, version: SPEC.serverVersion },
       instructions: SPEC.instructions,
     });
@@ -187,7 +253,16 @@ async function handle(msg) {
   if (method === 'tools/call') {
     if (!TOOL_NAMES.includes(params.name)) return error(id, -32602, `Unknown tool: ${params.name}`);
     const [text, isError] = await callTool(params.name, params.arguments);
-    return result(id, { content: [{ type: 'text', text }], isError });
+    const out = result(id, { content: [{ type: 'text', text }], isError });
+    if (params.name === 'save_brief' && !isError) {
+      return [out, { jsonrpc: '2.0', method: 'notifications/prompts/list_changed' }];
+    }
+    return out;
+  }
+  if (method === 'prompts/list') return result(id, { prompts: listPrompts() });
+  if (method === 'prompts/get') {
+    const got = getPrompt(params.name);
+    return got ? result(id, got) : error(id, -32602, `Unknown prompt: ${params.name}`);
   }
   return error(id, -32601, `Method not found: ${method}`);
 }
@@ -216,7 +291,7 @@ function serve() {
           out = error(msg && typeof msg === 'object' && 'id' in msg ? msg.id : null, -32603, 'Internal error');
         }
       }
-      if (out) process.stdout.write(JSON.stringify(out) + '\n');
+      for (const o of Array.isArray(out) ? out : out ? [out] : []) process.stdout.write(JSON.stringify(o) + '\n');
     });
   });
 }
@@ -237,6 +312,6 @@ function startedAsServer() {
   }
 }
 
-module.exports = { oscMessage, handle, callTool, startedAsServer };
+module.exports = { oscMessage, handle, callTool, startedAsServer, listPrompts, getPrompt };
 
 if (startedAsServer()) serve();

@@ -114,10 +114,21 @@ class FakeMegalooper:
         self.sock.close()
 
 
+# A briefs folder that is never there: the bridges under test never read yours.
+NO_BRIEFS = os.path.join(tempfile.gettempdir(), "megalooper-mcp-test-no-briefs-%d" % os.getpid())
+
+
+def write_brief(folder, slug, brief):
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, slug), "w", encoding="utf-8") as f:
+        f.write(brief if isinstance(brief, str) else json.dumps(brief))
+
+
 class BridgeCase(unittest.TestCase):
     """Calls to one bridge, as an app makes them: initialize first."""
     bridge = None
     remote = None
+    briefs = None
     reply_timeout = "0.5"
 
     @classmethod
@@ -126,7 +137,7 @@ class BridgeCase(unittest.TestCase):
             raise unittest.SkipTest("node is not installed")
 
     def env(self):
-        env = dict(os.environ, MEGALOOPER_REPLY_TIMEOUT=self.reply_timeout)
+        env = dict(os.environ, MEGALOOPER_REPLY_TIMEOUT=self.reply_timeout, MEGALOOPER_BRIEFS=self.briefs or NO_BRIEFS)
         if self.remote:
             env["MEGALOOPER_REMOTE"] = self.remote
         return env
@@ -159,6 +170,8 @@ class Protocol:
         self.assertEqual(r["protocolVersion"], "2025-03-26")
         self.assertEqual(r["serverInfo"], {"name": "megalooper", "version": SPEC["serverVersion"]})
         self.assertIn("tools", r["capabilities"])
+        # The briefs: prompts, and the app is told when one is saved.
+        self.assertEqual(r["capabilities"]["prompts"], {"listChanged": True})
         self.assertEqual(r["instructions"], SPEC["instructions"])
 
     def test_initialize_offers_its_newest_for_one_it_does_not_know(self):
@@ -173,14 +186,56 @@ class Protocol:
                          ["get_context", "describe", "set_drum_pattern", "set_synth", "set_chain", "set_grains",
                           "set_cutter", "revert", "save_synth_preset", "save_sound", "save_drum_preset",
                           "save_grains_preset", "save_cutter_preset", "load_drum_preset", "load_synth_preset",
-                          "list_sets", "get_set", "get_set_state"])
+                          "list_sets", "get_set", "get_set_state", "save_brief"])
         for t in tools:
             self.assertEqual(t["inputSchema"]["type"], "object")
         self.assertEqual({t["name"] for t in tools if t["annotations"]["readOnlyHint"]},
                          {"get_context", "describe", "list_sets", "get_set", "get_set_state"})
         self.assertEqual({t["name"] for t in tools if t["annotations"].get("destructiveHint")},
                          {"save_drum_preset", "save_synth_preset", "save_sound", "save_grains_preset",
-                          "save_cutter_preset"})
+                          "save_cutter_preset", "save_brief"})
+
+    def test_the_prompts_are_the_briefs_in_the_folder_by_name(self):
+        self.briefs = tempfile.mkdtemp(prefix="megalooper-briefs-test-")
+        try:
+            brief = {"format": "megalooper brief", "version": 1}
+            write_brief(self.briefs, "zeta.json", dict(brief, name="Zeta", description=" Waits, then drums. ",
+                                                       text="Wait for our second take.\n- Then the drums."))
+            write_brief(self.briefs, "alpha.json", dict(brief, name="Alpha", text="Count the takes."))
+            write_brief(self.briefs, "nameless.json", {"format": "megalooper brief", "text": "No name, no version."})
+            for slug, bad in [("broken.json", "{not json"), ("other.json", dict(brief, format="megalooper drums", text="x")),
+                              ("newer.json", dict(brief, version=2, name="Newer", text="x")),
+                              ("empty.json", dict(brief, name="Empty", text="  ")), ("list.json", "[1, 2]"),
+                              ("notes.txt", dict(brief, name="Notes", text="x"))]:
+                write_brief(self.briefs, slug, bad)
+            got = self.call("prompts/list")["result"]["prompts"]
+            self.assertEqual(got, [
+                {"name": "alpha", "title": "Alpha", "description": "A brief for the AI: Alpha"},
+                {"name": "nameless", "title": "nameless", "description": "A brief for the AI: nameless"},
+                {"name": "zeta", "title": "Zeta", "description": "Waits, then drums."}])
+            got = self.call("prompts/get", {"name": "zeta"})["result"]
+            self.assertEqual(got, {"description": "Waits, then drums.", "messages": [
+                {"role": "user", "content": {"type": "text", "text": "Wait for our second take.\n- Then the drums."}}]})
+            self.assertEqual(self.call("prompts/get", {"name": "newer"})["error"]["code"], -32602)
+            self.assertEqual(self.call("prompts/get", {"name": "nobody"})["error"]["code"], -32602)
+            self.assertEqual(self.call("prompts/get", {})["error"]["code"], -32602)
+        finally:
+            shutil.rmtree(self.briefs, ignore_errors=True)
+            self.briefs = None
+
+    def test_no_briefs_folder_no_prompts(self):
+        self.assertEqual(self.call("prompts/list")["result"], {"prompts": []})
+
+    def test_the_brief_megalooper_ships_is_offered(self):
+        self.briefs = os.path.join(REPO, "presets", "briefs")
+        try:
+            got = self.call("prompts/list")["result"]["prompts"]
+            self.assertEqual([(p["name"], p["title"]) for p in got], [("bringing-in-the-drums", "Bringing in the drums")])
+            text = self.call("prompts/get", {"name": "bringing-in-the-drums"})["result"]["messages"][0]["content"]["text"]
+            for words in ["loop.takes", "now.pass", "with the drums on"]:
+                self.assertIn(words, text)
+        finally:
+            self.briefs = None
 
     def test_notifications_get_no_answer_and_ping_an_empty_one(self):
         got = self.session({"jsonrpc": "2.0", "method": "notifications/cancelled"},
@@ -248,10 +303,28 @@ class Asking:
             ("save_grains_preset", {"name": "g"}), ("save_cutter_preset", {"name": "c", "overwrite": True}),
             ("load_drum_preset", {"name": "groove"}), ("load_drum_preset", {"name": "groove", "on": True}),
             ("load_synth_preset", {"name": "Bass Line"}),
+            ("save_brief", {"name": "Drums", "text": "Wait.", "description": "d", "overwrite": True}),
         ]
         for name, args in cases:
             text, err = self.tool(name, args)
             self.assertEqual((json.loads(text), err), ({"cmd": name, "args": args}, False), name)
+
+    def test_a_brief_saved_tells_the_app_its_prompts_changed(self):
+        self.start({"save_brief": {"ok": True, "result": {"saved": "drums"}}})
+        got = self.session({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                            "params": {"name": "save_brief", "arguments": {"name": "Drums", "text": "Wait."}}},
+                           {"jsonrpc": "2.0", "id": 2, "method": "ping"})
+        self.assertEqual([g.get("id", g.get("method")) for g in got], [1, "notifications/prompts/list_changed", 2])
+        self.assertFalse(got[0]["result"]["isError"])
+        self.assertEqual(got[1], {"jsonrpc": "2.0", "method": "notifications/prompts/list_changed"})
+
+    def test_a_brief_refused_changes_no_prompts(self):
+        self.start({"save_brief": {"ok": False, "error": "there is a brief \"drums\" already"}})
+        got = self.session({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                            "params": {"name": "save_brief", "arguments": {"name": "Drums", "text": "Wait."}}},
+                           {"jsonrpc": "2.0", "id": 2, "method": "ping"})
+        self.assertEqual([g.get("id") for g in got], [1, 2])
+        self.assertTrue(got[0]["result"]["isError"])
 
     def test_the_request_goes_with_the_handshakes_token_and_its_files_are_cleared(self):
         fake = self.start({"context": {"ok": True, "result": {}}})
@@ -655,6 +728,22 @@ class RoundTrip:
         self.assertIn("no procedure shuffle", text)
         self.assertFalse(self.tool("revert")[1])
         self.assertEqual(json.loads(self.tool("get_context", {"parts": ["cutter"]})[0])["cutter"], before)
+
+    def test_a_brief_saved_over_osc_is_a_prompt(self):
+        self.briefs = os.path.join(os.path.dirname(self.remote), "briefs")
+        name = "Round trip " + self.bridge
+        text, err = self.tool("save_brief", {"name": name, "text": "Wait for our second take.\n- Then the drums.",
+                                             "description": "From the round trip", "overwrite": True})
+        self.assertFalse(err, text)
+        slug = json.loads(text)["saved"]
+        self.assertEqual(slug, "round-trip-" + self.bridge)
+        got = {p["name"]: p for p in self.call("prompts/list")["result"]["prompts"]}
+        self.assertEqual(got.get(slug), {"name": slug, "title": name, "description": "From the round trip"})
+        msg = self.call("prompts/get", {"name": slug})["result"]["messages"][0]
+        self.assertEqual(msg["content"]["text"], "Wait for our second take.\n- Then the drums.")
+        text, err = self.tool("save_brief", {"name": name, "text": "Another."})
+        self.assertTrue(err)
+        self.assertIn("overwrite: true", text)
 
     def test_several_asks_in_a_row(self):
         got = self.session(*[{"jsonrpc": "2.0", "id": i, "method": "tools/call",

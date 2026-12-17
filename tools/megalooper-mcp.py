@@ -21,6 +21,12 @@ then writes where it listens, and a token, to remote.json in its folder
 (MEGALOOPER_REMOTE names another file). Only this Mac can ask, and only
 with that token. MEGALOOPER_REPLY_TIMEOUT (seconds) is for the tests.
 
+The players' briefs, their standing instructions for the AI in a set, are
+offered as MCP prompts: read from the briefs folder in megalooper's folder
+(MEGALOOPER_BRIEFS names another), so the app's menu has them with
+megalooper closed. The AI saves them through megalooper (save_brief); the
+app is then told the list changed.
+
 Python 3.9 or later, standard library only.
 """
 import json
@@ -42,6 +48,10 @@ INSTRUCTIONS = SPEC["instructions"]
 TOOLS = SPEC["tools"]
 # The tools that hand their arguments to megalooper as they are.
 PASSED_ON = set(SPEC["passedOn"])
+# What a brief file says it is (MegaRemote.briefFormat), and the newest
+# version this bridge reads.
+BRIEF_FORMAT = "megalooper brief"
+BRIEF_NEWEST = 1
 # Parts get_context always keeps, whatever `parts` asks.
 ALWAYS_KEPT = {"format", "version", "profile", "standalone", "tempo", "aiChanges", "aiChangeLabels"}
 REPLY_TIMEOUT = float(os.environ.get("MEGALOOPER_REPLY_TIMEOUT") or 10.0)
@@ -153,6 +163,57 @@ def ask(command, args=None, timeout=None):
     return reply.get("result")
 
 
+# ---- the briefs, as prompts -----------------------------------------------------
+
+def briefs_dir():
+    return os.environ.get("MEGALOOPER_BRIEFS") or os.path.join(user_root(), "briefs")
+
+
+def read_briefs():
+    """The briefs in the folder, {slug: brief}; a file that is no brief, or
+    one from a newer megalooper, is left out."""
+    out = {}
+    try:
+        names = sorted(os.listdir(briefs_dir()))
+    except OSError:
+        return out
+    for fn in names:
+        if not fn.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(briefs_dir(), fn), encoding="utf-8") as f:
+                b = json.load(f)
+        except (OSError, ValueError):
+            continue
+        version = b.get("version", 1) if isinstance(b, dict) else None
+        if not isinstance(b, dict) or b.get("format") != BRIEF_FORMAT or not isinstance(version, int) \
+                or version > BRIEF_NEWEST or not isinstance(b.get("text"), str) or not b["text"].strip():
+            continue
+        out[fn[:-len(".json")]] = b
+    return out
+
+
+def prompt_of(slug, brief):
+    """A brief as prompts/list has it: its file's slug, its name, its line."""
+    name = brief.get("name") if isinstance(brief.get("name"), str) and brief["name"].strip() else slug
+    about = brief.get("description") if isinstance(brief.get("description"), str) else ""
+    return {"name": slug, "title": name, "description": about.strip() or "A brief for the AI: " + name}
+
+
+def list_prompts():
+    briefs = read_briefs()
+    return sorted((prompt_of(s, b) for s, b in briefs.items()), key=lambda p: (p["title"].lower(), p["name"]))
+
+
+def get_prompt(name):
+    """A brief as prompts/get has it, or None when there is none of that name."""
+    brief = read_briefs().get(name) if isinstance(name, str) else None
+    if brief is None:
+        return None
+    return {"description": prompt_of(name, brief)["description"],
+            "messages": [{"role": "user", "content": {"type": "text", "text": brief["text"]}}]}
+
+
 # ---- the tools ------------------------------------------------------------------
 
 def call_tool(name, arguments):
@@ -178,7 +239,8 @@ def call_tool(name, arguments):
 # ---- MCP: JSON-RPC 2.0, one message a line ------------------------------------------
 
 def handle(msg):
-    """The response to one message, or None for a notification."""
+    """The response to one message, or None for a notification; a list when
+    a notification follows it (a brief saved: the prompts changed)."""
     if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
         return error_response(msg.get("id") if isinstance(msg, dict) else None, -32600, "Invalid Request")
     method, mid, params = msg["method"], msg.get("id"), msg.get("params") or {}
@@ -188,7 +250,7 @@ def handle(msg):
         asked = params.get("protocolVersion")
         return result_response(mid, {
             "protocolVersion": asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
-            "capabilities": {"tools": {"listChanged": False}},
+            "capabilities": {"tools": {"listChanged": False}, "prompts": {"listChanged": True}},
             "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
             "instructions": INSTRUCTIONS,
         })
@@ -201,7 +263,17 @@ def handle(msg):
         if name not in [t["name"] for t in TOOLS]:
             return error_response(mid, -32602, "Unknown tool: %s" % name)
         text, is_error = call_tool(name, params.get("arguments"))
-        return result_response(mid, {"content": [{"type": "text", "text": text}], "isError": is_error})
+        out = result_response(mid, {"content": [{"type": "text", "text": text}], "isError": is_error})
+        if name == "save_brief" and not is_error:
+            return [out, {"jsonrpc": "2.0", "method": "notifications/prompts/list_changed"}]
+        return out
+    if method == "prompts/list":
+        return result_response(mid, {"prompts": list_prompts()})
+    if method == "prompts/get":
+        got = get_prompt(params.get("name"))
+        if got is None:
+            return error_response(mid, -32602, "Unknown prompt: %s" % params.get("name"))
+        return result_response(mid, got)
     return error_response(mid, -32601, "Method not found: %s" % method)
 
 
@@ -228,9 +300,9 @@ def serve(stdin=sys.stdin, stdout=sys.stdout):
             except Exception as e:  # a bug here must not end the session
                 print("megalooper-mcp: %r" % e, file=sys.stderr)
                 out = error_response(msg.get("id") if isinstance(msg, dict) else None, -32603, "Internal error")
-        if out is not None:
-            stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
-            stdout.flush()
+        for o in (out if isinstance(out, list) else [out] if out is not None else []):
+            stdout.write(json.dumps(o, ensure_ascii=False) + "\n")
+        stdout.flush()
 
 
 if __name__ == "__main__":

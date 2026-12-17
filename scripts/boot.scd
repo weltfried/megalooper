@@ -80,6 +80,9 @@ if(~midiUserRootOverride.notNil) {
 ~saFxPresetDir     = ~userRoot +/+ "sa" +/+ "sounds";
 ~saDrumsPresetDir  = ~userRoot +/+ "sa" +/+ "drum-presets";
 ~saSynthPresetDir  = ~userRoot +/+ "sa" +/+ "synth-presets";
+// The AI's briefs: the players' standing instructions, offered by the AI
+// bridges as prompts (MegaRemote, docs/ai.md).
+~briefsDir         = ~userRoot +/+ "briefs";
 if(File.exists(~trainingDataDir).not) { File.mkdir(~trainingDataDir) };
 if(File.exists(~sessionDir).not) { File.mkdir(~sessionDir) };
 // Until the release these presets lay in the repo's presets/ folder. The
@@ -89,7 +92,8 @@ if(File.exists(~sessionDir).not) { File.mkdir(~sessionDir) };
 [
     [~bbcutPresetDir, "bbcut", "BBCut presets"],
     [~granularPresetDir, "granular", "Granular presets"],
-    [~saDrumsPresetDir, "sa" +/+ "drum-presets", "drum presets"]
+    [~saDrumsPresetDir, "sa" +/+ "drum-presets", "drum presets"],
+    [~briefsDir, "briefs", "AI briefs"]
 ].do { |x|
     var from = ~megalooperRoot +/+ "presets" +/+ x[1];
     var took = MegaFiles.adopt(from, x[0], ["*.json", "*.scd"]);

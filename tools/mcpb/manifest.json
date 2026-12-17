@@ -99,6 +99,10 @@
     {
       "name": "get_set_state",
       "description": "How everything was set at a second of a set recorded with Log every action."
+    },
+    {
+      "name": "save_brief",
+      "description": "Save or change a brief, the players' standing instructions for a set, offered in the prompt menu."
     }
   ],
   "keywords": [
@@ -119,5 +123,6 @@
     "runtimes": {
       "node": ">=16.0.0"
     }
-  }
+  },
+  "prompts_generated": true
 }

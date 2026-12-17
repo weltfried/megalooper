@@ -25,7 +25,7 @@
 ~remoteSource = {
     (looper: ~looper, sa: ~megaSA, profile: ~routingProfile, drumsPresetDir: ~saDrumsPresetDir,
         synthPresetDir: ~saSynthPresetDir, soundDir: ~saFxPresetDir, grainsPresetDir: ~granularPresetDir,
-        cutterPresetDir: ~bbcutPresetDir, grainParams: ~granularParams,
+        cutterPresetDir: ~bbcutPresetDir, grainParams: ~granularParams, briefsDir: ~briefsDir,
         say: { |msg| ~say !? { |f| f.value(msg) } }.inEnvir,
         // The sets recorded before (list_sets, get_set), and where the
         // playhead is as Perform's count predicts it (gui-status.scd).

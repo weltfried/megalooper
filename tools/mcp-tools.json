@@ -7,7 +7,7 @@
   "2025-03-26",
   "2024-11-05"
  ],
- "instructions": "megalooper is a live looper for one or two instruments, with drums, a note sequencer with a synth, effect chains, a granular layer (the grains) and a cutter over the loop. Call get_context first to see what is playing and how it is set (the loop's meter, which may be uneven bars like 7+7+7+8/8, how its bars are grouped (2+2+3), where the playhead is and what is about to land, its tempo, the drum patterns, the note sequence, the chains, the grains, the cutter), and loop.take: what the player played, per bar a grid of sixteenths with the hits' pitches and the chords heard. Fit drums and synth lines to it when asked for something that goes with the loop. Call describe for what the settings mean before changing them. The drums (set_drum_pattern), the synth (set_synth), the effect chains (set_chain), the grains (set_grains) and the cutter (set_cutter) can be changed and every change taken back (revert); the player's own drum and synth presets can be loaded (load_drum_preset, load_synth_preset), as a start to change or to hear one they name; the player hears a change at once, so change what was asked for, say what you changed, and offer to revert. The drums play only while their switch is on (drums.on). The player's New loop setting may switch them off as a new loop is recorded, so that they wait for a cue: asked to start, play or bring in drums, you are that cue, so switch them on yourself (on: true, with load_drum_preset or set_drum_pattern) rather than asking the player to. Plugins (an amp, say) are the player's: you may move or switch them, not add, remove or set them; a synth preset of the player's may bring its own instrument plugin. The sets recorded before are there to learn from: list_sets lists them, get_set tells one in full (each take, what was played on its bar grid, the reading the analyser applied and what the players changed). Use them between rehearsals to answer what was played, what the analyser got wrong, or to write parts for a take from a past set. Asked to play along on stage, keep reading get_context (parts loop and now: whether the loop runs, where it is, which pass of it is playing, what happened to it, what is about to land) and make your moves from what you see; an answer takes seconds and a change lands at once, not on a bar line, so prefer changes that sound right whenever they land. Hold the players' words against what the context names, not against how the loop looks: a new loop is a take or a nextLoop in loop.events, and loop.number counts them since megalooper started, loop.takes the takes alone; a clear resets neither (players record another loop by clearing and taking again: count takes for that, as a next loop is no take); an overdub, a multiply (the same loop, longer), half-time or an undo is not a new loop; the times round a loop are now.pass. When a player's words could mean more than one of these (\"the second loop\": a second take, an overdub, or the loop's second pass), ask before the set rather than guess.",
+ "instructions": "megalooper is a live looper for one or two instruments, with drums, a note sequencer with a synth, effect chains, a granular layer (the grains) and a cutter over the loop. Call get_context first to see what is playing and how it is set (the loop's meter, which may be uneven bars like 7+7+7+8/8, how its bars are grouped (2+2+3), where the playhead is and what is about to land, its tempo, the drum patterns, the note sequence, the chains, the grains, the cutter), and loop.take: what the player played, per bar a grid of sixteenths with the hits' pitches and the chords heard. Fit drums and synth lines to it when asked for something that goes with the loop. Call describe for what the settings mean before changing them. The drums (set_drum_pattern), the synth (set_synth), the effect chains (set_chain), the grains (set_grains) and the cutter (set_cutter) can be changed and every change taken back (revert); the player's own drum and synth presets can be loaded (load_drum_preset, load_synth_preset), as a start to change or to hear one they name; the player hears a change at once, so change what was asked for, say what you changed, and offer to revert. The drums play only while their switch is on (drums.on). The player's New loop setting may switch them off as a new loop is recorded, so that they wait for a cue: asked to start, play or bring in drums, you are that cue, so switch them on yourself (on: true, with load_drum_preset or set_drum_pattern) rather than asking the player to. Plugins (an amp, say) are the player's: you may move or switch them, not add, remove or set them; a synth preset of the player's may bring its own instrument plugin. The sets recorded before are there to learn from: list_sets lists them, get_set tells one in full (each take, what was played on its bar grid, the reading the analyser applied and what the players changed). Use them between rehearsals to answer what was played, what the analyser got wrong, or to write parts for a take from a past set. Asked to play along on stage, keep reading get_context (parts loop and now: whether the loop runs, where it is, which pass of it is playing, what happened to it, what is about to land) and make your moves from what you see; an answer takes seconds and a change lands at once, not on a bar line, so prefer changes that sound right whenever they land. Hold the players' words against what the context names, not against how the loop looks: a new loop is a take or a nextLoop in loop.events, and loop.number counts them since megalooper started, loop.takes the takes alone; a clear resets neither (players record another loop by clearing and taking again: count takes for that, as a next loop is no take); an overdub, a multiply (the same loop, longer), half-time or an undo is not a new loop; the times round a loop are now.pass. When a player's words could mean more than one of these (\"the second loop\": a second take, an overdub, or the loop's second pass), ask before the set rather than guess. The players keep briefs, their standing instructions for a set, in megalooper; they reach you as prompts they pick in the app. Asked to save one, or to change one after a rehearsal, call save_brief with its whole text in the context's words (to change one: its name and overwrite: true), and say what you changed; when their words could mean more than one gesture, ask before saving.",
  "passedOn": [
   "get_set",
   "get_set_state",
@@ -15,6 +15,7 @@
   "load_drum_preset",
   "load_synth_preset",
   "revert",
+  "save_brief",
   "save_cutter_preset",
   "save_drum_preset",
   "save_grains_preset",
@@ -643,6 +644,43 @@
    },
    "annotations": {
     "readOnlyHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "save_brief",
+   "title": "Save a brief",
+   "description": "Save a brief: the players' standing instructions for you in a set (\"bring in the drums on our second take's second pass\"), kept in megalooper and offered in the app's prompt menu (in Claude Desktop: + then megalooper). Give its whole text, written in the context's words (loop.takes, now.pass, loop.events, drums.on…) so it means one thing, and a line on what it does. To change a brief after a rehearsal, give its name, the whole new text and overwrite: true. A name already taken is refused unless overwrite is true: ask the players first. The menu has it at once, or after the app is restarted.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The brief's name in the menu, 80 characters at most."
+     },
+     "text": {
+      "type": "string",
+      "description": "The whole brief, as the players will send it to you."
+     },
+     "description": {
+      "type": "string",
+      "description": "One line on what it does, shown in the menu."
+     },
+     "overwrite": {
+      "type": "boolean",
+      "description": "Replace a brief of that name."
+     }
+    },
+    "required": [
+     "name",
+     "text"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
     "openWorldHint": false
    }
   }
