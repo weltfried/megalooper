@@ -22,6 +22,18 @@
 // own fn (Routine:stop on the current thread never returns, so the routine is
 // left to finish instead). claim(key) is a cancel that answers the token of
 // work that will arm later (a break waits for the engine's phase first).
+//
+// ---- The passes ----
+// passAt(now): which time round the loop is playing, 1 the first time. A new
+// loop (newLoop: a take, a next loop) starts at 1; every boundary the loop
+// crosses while it moves adds one, and so does a play from a stop (nextPass:
+// the loop starts again from its top). A multiply or half-time makes the
+// passes longer from then on and does not restart the count. Each fold
+// counts the boundaries since the fold before with what was in force then
+// (the length, the anchor, whether the loop moved), kept from that fold; so
+// one fold right after each change is enough: restart and speedFrom fold
+// themselves, the Looper folds after a change of length or of state. For
+// the AI's words for what happened to the loop (2026-12-17, LoopHistory).
 LoopTimeline {
     // { the loop's length at speed 1, in seconds } (the Looper's loopDuration).
     var periodFunc;
@@ -35,10 +47,15 @@ LoopTimeline {
     // How late the loop's audio runs behind this grid (LoopDrift), made when
     // first asked for.
     var drift;
+    // { whether the loop moves (plays or overdubs) }; the passes it finished
+    // before foldedAt; what was in force since then (origin:, period:,
+    // moving:), nil before the first fold.
+    var <>movingFunc, passBase = 0, foldedAt, segment;
 
-    *new { |periodFunc| ^super.newCopyArgs(periodFunc).init }
+    *new { |periodFunc, movingFunc| ^super.newCopyArgs(periodFunc).init(movingFunc) }
 
-    init {
+    init { |aMovingFunc|
+        movingFunc = aMovingFunc;
         arms = IdentityDictionary.new;
         tokens = IdentityDictionary.new;
     }
@@ -51,7 +68,10 @@ LoopTimeline {
     wallPeriod { ^this.period / speed }
 
     // A new engine started at t.
-    restart { |t| loopStartTime = t }
+    restart { |t|
+        loopStartTime = t;
+        this.fold(t);
+    }
 
     // The engine plays at `value` from `at` on. A half-speed pass is two loops
     // counted from `origin` (the boundary it landed on); nil at speed 1.
@@ -59,6 +79,7 @@ LoopTimeline {
         speed = value;
         passOrigin = origin;
         speedChangedAt = at;
+        this.fold(at);
     }
 
     // Where a pass at the speed now began (one of them): loopStartTime, or at
@@ -83,6 +104,52 @@ LoopTimeline {
 
     // The drift estimate: how much later than this grid the loop is heard.
     drift { ^drift ?? { drift = LoopDrift.new } }
+
+    // ---- The passes -----------------------------------------------------------
+
+    // Which time round the loop is at `now`: 1 the first time.
+    passAt { |now|
+        this.fold(now);
+        ^passBase + 1
+    }
+
+    // A new loop plays from `now`: its first pass.
+    newLoop { |now|
+        passBase = 0;
+        foldedAt = nil;
+        segment = nil;
+        this.fold(now);
+    }
+
+    // The loop starts again from its top at `now` (a play from a stop).
+    nextPass { |now|
+        this.fold(now);
+        passBase = passBase + 1;
+    }
+
+    // The boundaries crossed up to `now` with what was in force since the
+    // fold before, counted; then what is in force now, from now. Never back
+    // in time: a change stamped at its boundary (half-time lands in a routine
+    // at its logical time) may come after a look at the context.
+    fold { |now|
+        if(now.isNil) { ^this };
+        if(foldedAt.notNil and: { now < foldedAt }) { now = foldedAt };
+        segment !? { |s| passBase = passBase + LoopTimeline.crossed(s, foldedAt, now) };
+        foldedAt = now;
+        segment = (origin: this.passStart, period: this.wallPeriod, moving: movingFunc.value == true);
+    }
+
+    // How many boundaries of `seg` fall after `from` and up to `to` (one ON
+    // `to` counts here, one ON `from` counted in the fold before), while it
+    // moved. A hair of tolerance: a boundary computed by adding periods may
+    // land a few ulps short of itself.
+    *crossed { |seg, from, to|
+        var o = seg[\origin], p = seg[\period];
+        if(seg[\moving].not or: { o.isNil } or: { p.isNil } or: { p <= 0 } or: { from.isNil }) { ^0 };
+        from = from.max(o);
+        if(to <= from) { ^0 };
+        ^((((to - o) / p) + 1e-6).floor - (((from - o) / p) + 1e-6).floor).max(0).asInteger
+    }
 
     // ---- The arms -----------------------------------------------------------
 

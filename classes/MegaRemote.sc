@@ -1243,8 +1243,36 @@ MegaRemote {
                     \byHand, r[\from] == \hand
                 ] ++ this.accentOf(r))
             },
-            \take, this.takeOf(looper)
+            \take, this.takeOf(looper),
+            \about, "number: which loop is there, counted since megalooper started: every take and every next "
+                "loop is the next number (1 the first take's); a clear does not reset the count, so a take after "
+                "a clear is one more; an overdub, a multiply, half-time or a stop keep it; null with no loop "
+                "(cleared, or none yet). takes: how many of those loops were takes, recorded from no loop (a next "
+                "loop is none), since megalooper started; a clear does not reset it either. events: what happened to the loop since megalooper started, "
+                "oldest first (the last " ++ LoopHistory.maxEvents ++ "), each with secondsAgo and pass (which "
+                "time round the loop it came in, as now.pass): record (a take began recording), take (it plays, "
+                "as loop number `loop`, the `take`th take), overdub and overdubEnd, multiply (the loop copied `factor` times: the "
+                "same loop, longer, playing on; not a new loop), nextLoop (a new loop made of `passes` passes of "
+                "the one before), undo (`undid` names what it took back; that event says undone), stop, play "
+                "(from the loop's top), halfTime (on or off), beatShift (`beats`), reading (a new meter reading "
+                "landed: its signature), clear (the loop emptied; the count goes on).",
+            \number, looper.loopNumber,
+            \takes, looper.historyPart.takes,
+            \events, this.loopEventsOf(looper, SystemClock.seconds)
         ])
+    }
+
+    // The loop's events (LoopHistory), oldest first, for the context: what,
+    // how long ago, the pass, and what the event says.
+    *loopEventsOf { |looper, now|
+        var h = looper.historyPart;
+        ^h.events.collect { |e|
+            var pairs = [\what, e[\what].asString, \secondsAgo, (now - e[\at]).max(0).round(0.1), \pass, e[\pass]];
+            #[\loop, \take, \passes, \factor, \undid, \on, \beats, \signature].do { |k|
+                e[k] !? { |v| pairs = pairs ++ [k, if(v.isKindOf(Symbol)) { v.asString } { v }] } };
+            if(e[\undone] == true) { pairs = pairs ++ [\undone, true] };
+            this.obj(pairs)
+        }.asArray
     }
 
     // How the take's loudness fits a reading, as the analyser scored it: for
@@ -1289,8 +1317,13 @@ MegaRemote {
                 "roll: the roll's pedal (0 off; up to 1, a moment of the loop held and repeated in windows that "
                 "halve, landing on a group head with the loop where it would have been), rolling: off, armed, on "
                 "or landing, rollDrums: the drums roll with it. "
-                "coming: what lands on a coming loop boundary, in seconds.",
+                "coming: what lands on a coming loop boundary, in seconds. "
+                "pass: which time round the loop is playing, 1 the first time after its take or next loop "
+                "(loop.number); every time the loop comes round to its start adds one, and so does a play from a "
+                "stop; a multiply or half-time makes the passes longer from then on and does not restart the "
+                "count. null with no loop.",
             \playing, moving,
+            \pass, looper.loopPass,
             \bar, c !? { |x| x[\bar] }, \barCount, c !? { |x| x[\barCount] },
             \beat, c !? { |x| x[\beat] }, \beatsPerBar, c !? { |x| x[\beatsPerBar] },
             \group, c !? { |x| x[\group] }, \groupBeat, c !? { |x| x[\groupBeat] },

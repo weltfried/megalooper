@@ -289,6 +289,10 @@ Looper {
     // The loop's waveform for the bar grid (LooperWave): its peaks. Made
     // when first asked for (wavePart).
     var wavePart;
+    // What happened to the loop, in words for the AI (LoopHistory): its
+    // events since megalooper started and which loop is there. Made when
+    // first asked for (historyPart).
+    var historyPart;
     // A roll that halves (LooperRoll), made when first asked for (rollPart),
     // and the bus the engine publishes its playhead on for the drums' roller.
     var rollPart, <rollPosBus;
@@ -448,6 +452,7 @@ Looper {
     // if you add a transition, call this rather than touching `state`.
     prSetState { |newState|
         state = newState;
+        this.prFoldPasses;
         keyPart !? { |k| k.stateChanged(newState) };
         this.changed(\state, newState);
         // No loop: Autostart waits; a loop: it does not.
@@ -870,7 +875,10 @@ Looper {
     passStart { ^this.timeline.passStart }
 
     // ---- The loop's time (LoopTimeline) ---------------------------------------
-    timeline { ^timeline ?? { timeline = LoopTimeline({ this.loopDuration }) } }
+    timeline { ^timeline ?? { timeline = LoopTimeline({ this.loopDuration }, { #[\playing, \overdubbing].includes(state) }) } }
+    // The passes counted up to now, with the loop as it was since the last
+    // fold: after anything that changes its length or whether it moves.
+    prFoldPasses { timeline !? { |t| t.fold(SystemClock.seconds) } }
     loopStartTime { ^this.timeline.loopStartTime }
     speed { ^this.timeline.speed }
     passOrigin { ^this.timeline.passOrigin }
@@ -910,6 +918,9 @@ Looper {
         loopFrames = (dur * sr).asInteger;
         this.spawnEngine(0);
         this.prSetState(\playing);
+        // A new loop: its first pass, and the take in the loop's history.
+        this.timeline.newLoop(SystemClock.seconds);
+        this.historyPart.took;
         "Playing (analyzing…).".postln;
 
         // A clean tap pointed at the wrong channel is silent, so the recording
@@ -966,6 +977,7 @@ Looper {
             if(applied) {
                 loopFrames = newFrames;
                 engineSynth.set(\loopFrames, loopFrames);
+                this.prFoldPasses;
                 // Grains switched on during the analysis took the raw length
                 // and a pulse of a quarter of it.
                 this.prGranularFollow;
@@ -1051,6 +1063,8 @@ Looper {
 
     startPlay {
         if(loopFrames > 0) {
+            // From its top again: the next pass (the play said in it).
+            this.timeline.nextPass(SystemClock.seconds);
             this.prLogEvent(\play, ());
             this.spawnEngine(0);
             if(lastResult.notNil and: { lastResult.error.isNil }) {
@@ -1624,6 +1638,8 @@ Looper {
     // label. Every hook is a no-op when no set is being recorded.
     prLogEvent { |ev, fields, at|
         sessionRec !? { |r| r.logEvent(ev, fields, at) };
+        // And in the loop's history, whether a set is recorded or not.
+        this.historyPart.heard(ev, fields);
     }
 
     // A SystemClock moment on the log's axis, or nil when nothing is logging
@@ -1790,6 +1806,15 @@ Looper {
     // loop's peaks (0..1 a column, from its start), or nil.
     wavePart { ^wavePart ?? { wavePart = LooperWave(this) } }
     wavePeaks { ^wavePart !? { |p| p.peaks } }
+
+    // What happened to the loop (LoopHistory), made when first asked for:
+    // its events since megalooper started, which loop is there (counted
+    // since then; nil with none) and which pass of it is playing (nil with
+    // no loop).
+    historyPart { ^historyPart ?? { historyPart = LoopHistory(this) } }
+    loopNumber { ^historyPart !? { |h| h.number } }
+    loopPass { ^if((loopFrames > 0) and: { (historyPart !? { |h| h.count } ? 0) > 0 }) { this.timeline.passAt(SystemClock.seconds) } }
+
     // For the part: the loop's buffer, where the loop starts in it and how
     // long it is (frames); an n_set for the engine, or nil with none; the
     // onset notes' pattern as frames from the loop's start.
@@ -1861,6 +1886,9 @@ Looper {
         this.spawnEngine(0);
         oldEngine !? { |s| s.free };
         this.prSetState(\playing);
+        // A new loop too: its first pass, the next loop in the history.
+        this.timeline.newLoop(SystemClock.seconds);
+        this.historyPart.chained(n);
         this.prLogEvent(\chain, (reps: n, loopDur: this.loopDuration));
         ^old
     }
@@ -2166,6 +2194,8 @@ Looper {
     }
 
     clear {
+        // It stops the loop: a stop the loop's history leaves out.
+        var stops = #[\playing, \overdubbing, \recording].includes(state);
         this.prLogEvent(\clear, ());
         this.stopPlayback;
         buffer !? { |b| b.zero };
@@ -2181,6 +2211,7 @@ Looper {
         this.wavePart.clear;
         this.prSetTapStarved(nil);
         this.prSetState(\empty);
+        this.historyPart.cleared(stops);
         "Cleared.".postln;
     }
 
@@ -3434,6 +3465,7 @@ Looper {
         };
         loopFrames = newFrames;
         engineSynth !? { |s| s.set(\loopFrames, newFrames) };
+        this.prFoldPasses;
         // The slices again in each pass of the longer loop, and the waveform.
         this.slicesPart.sync;
         this.wavePart.read;
@@ -3516,9 +3548,12 @@ Looper {
     }
 
     undo {
+        var stops;
         if(this.prAtHalfTime) { ^this.prRefused(\undo, "half-time: end it first") };
         if(beatShiftSent) { ^this.prRefused(\undo, "the beat shift lands now") };
         if(undoState.isNil) { ^this.prRefused(\undo, "nothing to undo") };
+        // Back to no loop stops it: a stop the loop's history leaves out.
+        stops = (undoState.state == \empty) and: { #[\playing, \overdubbing, \recording].includes(state) };
         // A shift armed for a boundary of the loop as it is: the loop Undo
         // brings back may have others.
         this.prResetBeatShift;
@@ -3557,6 +3592,8 @@ Looper {
             // nothing else here would pick up the restored pattern.
             this.startOnsetNotes;
         };
+        this.prFoldPasses;
+        this.historyPart.undone(stops);
         "Undo.".postln;
     }
 

@@ -193,7 +193,44 @@ To build such a workflow:
 - **Let it see what you do.** With **Log every action** on, each look also
   says what you and it changed in the last minute, so it can follow you (the
   Grains just went on) and leave alone what you just touched.
+- **Use megalooper's words for the loop.** "The second loop" can mean a
+  second take, an overdub, or the loop's second time round, and an AI
+  watching a multiply sees a loop suddenly twice as long. It reads which
+  loop is there, counted since megalooper started (a take or a next loop is
+  the next one; an overdub or a multiply is not; a Clear does not reset the
+  count, so a take after a Clear is the next loop), how many of them were
+  takes (a next loop is none), what happened to the
+  loop, by name (a take, an overdub, a multiply, an undo, a Clear, a stop,
+  half-time…), and which time round the loop is playing (its pass, 1 the
+  first time after the take). Say which you mean.
 - **Try it in a rehearsal first**, with **↶ Revert AI change** within reach.
+
+### Bringing the drums in
+
+Paste a brief like this at the start of a conversation, with the name of
+one of your drum presets in it:
+
+```
+Tonight you bring in the drums. Read megalooper's context every few
+seconds (get_context, parts loop and now).
+
+- When you start, note loop.takes.
+- We record a loop, clear it, and record another: each is a take, and
+  raises loop.takes by one. A clear, an overdub, a multiply or a next
+  loop is no take.
+- When the second take after you started plays (loop.takes is two
+  more than you noted), wait for now.pass 2, its second time round,
+  then load the drum preset "<name>" with the drums on, whatever their
+  switch says now. Do it once.
+- Then leave the drums alone unless we ask, and say in one line what
+  you did.
+```
+
+The drums come in where the AI's look lands, a few seconds into that pass,
+on their own grid: a look takes seconds, and the drums start from the moment
+they are switched on. To bring them in as soon as the second loop plays,
+leave out the pass; after your first overdub instead, write "when
+loop.events has an overdubEnd after the first take".
 
 ## Good to know
 
@@ -228,7 +265,7 @@ What the app is offered, for reference. You never call these yourself.
 
 | Tool | What it does |
 |---|---|
-| `get_context` | What is playing and how it is set, the take included; where the loop is now and what is coming; the AI's own changes by name; with Log every action, what was changed in the last minute |
+| `get_context` | What is playing and how it is set, the take included; where the loop is now, which time round it is and what is coming; what happened to the loop, by name (a take, an overdub, a multiply…); the AI's own changes by name; with Log every action, what was changed in the last minute |
 | `describe` | What every setting of the drums, the synth, the effects, the Grains or the Cutter means |
 | `set_drum_pattern` | Change a drum pattern (main or break), the steps' kit, the drums' switch |
 | `set_synth` | Change the note sequence, the Wave synth, the sequencer's switch |
