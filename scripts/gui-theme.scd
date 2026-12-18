@@ -470,4 +470,14 @@
     var parts = ~guiPresetParts.(key, tips);
     View().layout_(VLayout(parts[\menu], parts[\edit]).spacing_(6).margins_(0))
 };
+// The menu and the name with its buttons on one line, the status under it: a
+// row less than ~guiPresetBar, for a view that has no room to spare (Drums,
+// Synth). The menu takes two fifths, the name and its buttons the rest.
+~guiPresetBarRow = { |key, tips|
+    var parts = ~guiPresetParts.(key, (tips ? ()).copy.put(\split, true));
+    View().layout_(VLayout(
+        HLayout([parts[\menu], stretch: 2], [parts[\row], stretch: 3]).spacing_(10).margins_(0),
+        parts[\status]
+    ).spacing_(6).margins_(0))
+};
 )

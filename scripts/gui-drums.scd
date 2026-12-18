@@ -1625,7 +1625,7 @@
             View().layout_(VLayout(*(
                 [~drumsHeaderRow.(imp[\button]),
                     imp[\line],
-                    ~guiPresetBar.(\saDrums, (
+                    ~guiPresetBarRow.(\saDrums, (
                         menu: "Saved drums: both patterns (every step, length, lane and timing setting),\n"
                             "the kits (a kit set to — none — comes back empty), their trims, the repeats,\n"
                             "the reverb and the offset. Choosing one recalls it at once. The on/off\n"

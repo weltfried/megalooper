@@ -696,7 +696,7 @@
             ~guiBand.(\synth),
             View().layout_(VLayout(*(
                 [~synthHeaderRow.(),
-                    ~guiPresetBar.(\saSynth, (
+                    ~guiPresetBarRow.(\saSynth, (
                         menu: "Saved synths: the pattern (every step, lane and setting) and the Wave synth's\n"
                             "sound together. Choosing one recalls it at once. The switch and the level are not in it.",
                         name: "File name for Save. Anything but letters and digits becomes '-'.",
