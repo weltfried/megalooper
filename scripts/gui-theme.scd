@@ -262,6 +262,43 @@
     ScrollView().hasBorder_(false).hasHorizontalScroller_(false)
         .background_(~gt[\bg]).canvas_(canvas)
 };
+// The same, with a 16 px strip under it that says when the canvas is taller than
+// the room: "▾ more" while there is more below, "▴ top" at the end. A laptop's
+// scroll bar hides until it is used, and a cut column or view looked finished.
+// The strip takes its height only while something is cut, and is counted in
+// when asking whether something is, so it does not come and go as the room
+// changes. Answers a View holding both: size it (fixedWidth_, minHeight_) as
+// the scroll area would be.
+~guiScrollCued = { |canvas|
+    var sv = ~guiScroll.(canvas), cue, box, refresh;
+    cue = UserView().canFocus_(false).fixedHeight_(16).visible_(false)
+        .toolTip_("There is more than fits here: scroll it (trackpad or wheel) for the rest.")
+        .drawFunc_({ |v|
+            var below = (canvas.bounds.height - sv.bounds.height - sv.visibleOrigin.y) > 2;
+            Pen.fillColor = ~gt[\panel];
+            Pen.addRect(Rect(0, 0, v.bounds.width, v.bounds.height));
+            Pen.fill;
+            Pen.stringInRect(if(below) { "▾ more" } { "▴ top" }, Rect(0, 0, v.bounds.width, v.bounds.height),
+                ~guiMono.(11, true), ~gt[\mute], QAlignment(\center));
+        });
+    refresh = {
+        var shown, total, need;
+        if(cue.isClosed.not and: { sv.isClosed.not } and: { canvas.isClosed.not }) {
+            shown = cue.visible;
+            total = sv.bounds.height + if(shown) { cue.bounds.height } { 0 };
+            need = canvas.bounds.height > (total + 2);
+            if(need != shown) { cue.visible_(need) };
+            if(need) { cue.refresh };
+        };
+    };
+    sv.action_({ refresh.() });
+    box = View().layout_(VLayout([sv, stretch: 1], cue).margins_(0).spacing_(0));
+    // The size changed: whether something is cut changed with it, once the
+    // layout has settled.
+    box.onResize_({ { refresh.() }.defer(0.15) });
+    { refresh.() }.defer(0.4);
+    box
+};
 
 // ---- Controls -------------------------------------------------------------------------
 // A flat bar slider in a layer's colour (LooperBar).

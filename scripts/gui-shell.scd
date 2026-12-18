@@ -854,7 +854,7 @@
     // appearing vertical scrollbar changes that width, which changes the
     // required height, which can change whether the scrollbar is needed.
     // Pinning the canvas to the viewport width ends the argument.
-    scroll = { |key| ~guiScroll.(~guiPaneHolders[key]) };
+    scroll = { |key| ~guiScrollCued.(~guiPaneHolders[key]) };
     // A view of columns side by side. Each column scrolls up and down on its own
     // and is pinned to its width, so a window narrower than they need would
     // cut the right-hand ones off with no way to reach them. The row's canvas is
@@ -863,7 +863,7 @@
     ~guiSideRows = List.new;
     sideRow = { |cols|
         var canvas = View().background_(~gt[\bg]).layout_(HLayout(*cols.collect { |c, i|
-            [[~guiScroll.(c[0]), stretch: c[1]]] ++ if(i < (cols.size - 1)) { [~guiRule.(true)] } { [] }
+            [[~guiScrollCued.(c[0]), stretch: c[1]]] ++ if(i < (cols.size - 1)) { [~guiRule.(true)] } { [] }
         }.flatten(1)).margins_(0).spacing_(0));
         ~guiSideRows.add([canvas, cols]);
         ScrollView().hasBorder_(false).hasVerticalScroller_(false).background_(~gt[\bg]).canvas_(canvas)
