@@ -713,11 +713,11 @@
         sub = ~sessionRecShort !? { |f| f.value } ? "";
         if(on) {
             secs = l.sessionElapsed.floor.asInteger;
-            text = "● SET REC " ++ (secs div: 60) ++ ":" ++ (secs mod: 60).asString.padLeft(2, "0");
+            text = "SET REC " ++ (secs div: 60) ++ ":" ++ (secs mod: 60).asString.padLeft(2, "0");
             tile.states_([[text, Color.white, ~gt[\rec]]]);
         } {
             tip = ~midiProgram.('looper.sessionRecording') !? { |n| " · PC " ++ n } ? "";
-            tile.states_([["○ Record set" ++ tip, ~gt[\ink], nil]]);
+            tile.states_([["Record set" ++ tip, ~gt[\ink], nil]]);
         };
         // The file, cut to the tile from its start (the stamp is the least
         // telling part); in full in the tooltip, with what a set leaves.

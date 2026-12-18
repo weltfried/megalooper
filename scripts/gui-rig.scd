@@ -60,7 +60,7 @@
         "from the loop's length, and the drums play to it. Off: it has no meter. The loop plays at its\n"
         "length, the drums wait, and the Overdub meter (in the take line) finds one from an overdub.";
     var view;
-    ~rigFallbackSeg = ~guiSeg.(["Off", "On"], (height: 28, font: ~guiSans.(13),
+    ~rigFallbackSeg = ~guiSwitch.([["Off", false], ["On", true]], (
         action: { |i| ~fallbackSet !? { |f| f.value(i == 1) } }));
     ~rigFallbackMenu = PopUpMenu().canFocus_(false).font_(~guiMono.(13, true))
         .background_(~gt[\panel]).stringColor_(~gt[\ink]).fixedWidth_(76)
@@ -129,7 +129,7 @@
         LooperTile().border_(~gt[\line]).font_(~guiSans.(13)).fixedHeight_(26).pad_(8)
             .states_([[label]]).toolTip_(tipText).action_({ what.value })
     };
-    ~remoteSeg = ~guiSeg.(["Off", "On"], (height: 28, font: ~guiSans.(13),
+    ~remoteSeg = ~guiSwitch.([["Off", false], ["On", true]], (
         action: { |i| ~remoteSet !? { |f| f.value(i == 1) } }));
     ~guiSegSet.(~remoteSeg, ((~remoteOn !? { |f| f.value }) == true).binaryValue);
     ~remoteInstallTile = small.("Install in Claude Desktop", { ~remoteInstallExtension.() },
@@ -166,7 +166,7 @@
         "then say what you did in a set, bring a moment of it back, and see what you just did.\n"
         "docs/manual.md, Every action.";
     var view;
-    ~actionsSeg = ~guiSeg.(["Off", "On"], (height: 28, font: ~guiSans.(13),
+    ~actionsSeg = ~guiSwitch.([["Off", false], ["On", true]], (
         action: { |i| ~actionsSet !? { |f| f.value(i == 1) } }));
     view = View().layout_(VLayout(
         ~guiCaption.("RECORD SET", 11),

@@ -1162,7 +1162,7 @@
     // "plays": the Edit tiles below say Main and Break too, and they only
     // choose what the lanes show.
     var brk = ~mapTag.(~drumsButton.().fixedSize_(Size(116, 34)).font_(~guiSans.(14, true))
-        .states_([["Main plays", ~gt[\ink], nil], ["BREAK plays", Color.new255(243, 243, 241), Color.new255(11, 11, 12)]])
+        .states_([["Main plays", ~gt[\ink], nil], ["BREAK plays", ~gt[\onacc], ~gt[\ink]]])
         .action_({ |b|
             ~controlDo.('sa.drums.breakPattern', \set, b.value == 1, \gui);
             // Lit by what the drums did, not by the click.

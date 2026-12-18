@@ -400,7 +400,7 @@
         'looper.noteLength');
     ~staccatoLabel = ~performValue.((l !? { |lp| lp.noteLength } ? 0).round(0.01).asString);
     ~staccatoShapeTile = ~midiTip.(LooperTile().cycles_(false)
-        .states_([["Gate", ~gt[\ink], nil], ["Decay", ~gt[\ink], nil]])
+        .states_([["Gate", ~gt[\ink], nil], ["Decay", ~gt[\onacc], ~gt[\ink]]])
         .border_(~gt[\line]).font_(~guiSans.(12, true)).fixedHeight_(20).fixedWidth_(60)
         .action_({ ~controlDo.('looper.noteShape', \press, nil, \gui) }),
         'looper.noteShape', "How a shortened note ends: Gate holds it, then cuts it; Decay fades it from its attack.");
@@ -557,7 +557,7 @@
         // What a new loop does to them (~saDrumsNewLoopSet, setup-sa.scd), on
         // one line: the column is as tall as the Loop's. The pattern playing
         // is on the tile above (MAIN or BREAK).
-        ~performNewLoopSeg = ~guiSeg.(["Play", "Off"], (height: 26, base: \panel, font: ~guiSans.(13),
+        ~performNewLoopSeg = ~guiSwitch.([["Play", true], ["Off", false]], (height: 26,
             // Its switch shows what was set: it does not move itself.
             action: { |i| ~saDrumsNewLoopSet.(i == 1); ~guiSegSet.(~performNewLoopSeg, i) }));
         ~guiSegSet.(~performNewLoopSeg, ((~drumsModel !? { |f| f.value !? { |d| d.newLoopOff } }) == true).binaryValue);

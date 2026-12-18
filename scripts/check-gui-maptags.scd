@@ -696,7 +696,7 @@ Routine {
             [~performArcLabel.string, ~performArcValue.string].asString);
         ok.("...and the arc is said in their tooltip", ~performArcValue.toolTip.asString.contains("full arc"));
         ok.("a tile's name in map mode is its name without its binding",
-            (~mapTileName.("○ Record set · PC 20") == "○ Record set") and: { ~mapTileName.("Trigger") == "Trigger" });
+            (~mapTileName.("Record set · PC 20") == "Record set") and: { ~mapTileName.("Trigger") == "Trigger" });
         tile = LooperTile().fixedSize_(Size(200, 52));
         fake = View().fixedSize_(Size(200, 52));
         rect = ~mapLabelRect.(tile, (bounds: Rect(0, 0, 200, 52)));

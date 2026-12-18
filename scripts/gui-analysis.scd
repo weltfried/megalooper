@@ -236,8 +236,8 @@
     ~analysisGen = ~analysisGen + 1;
     gen = ~analysisGen;
 
-    ~analysisMonitorButton = ~mapTag.(LooperTile().states_([["○ monitor off", ~gt[\mute], nil],
-        ["● monitor on", ~gt[\play], nil]]).font_(~guiMono.(12, true)).fixedSize_(Size(130, 24)).align_(\left).pad_(0)
+    ~analysisMonitorButton = ~mapTag.(LooperTile().states_([["monitor off", ~gt[\mute], nil],
+        ["monitor on", ~gt[\onacc], ~gt[\ink]]]).font_(~guiMono.(12, true)).fixedSize_(Size(130, 24))
         .action_({ |b| ~controlDo.('looper.analysisMonitor', \set, b.value == 1, \gui) }), 'looper.analysisMonitor',
         "The analysis monitor: the input level, the onset lamp and the counts. It runs for the\n"
             "session; the status band's meter and lamp need it.");

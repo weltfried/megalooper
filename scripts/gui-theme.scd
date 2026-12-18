@@ -354,6 +354,22 @@
         .action_({ |sg| o[\action] !? { |f| f.value(sg.value) } });
     (view: view, labels: labels)
 };
+// A switch where the old code had a two-word segmented row (Off / On): one tile,
+// a state each, the same event shape as ~guiSeg's ((view:, labels:), value,
+// value_, valueAction_, action) so what drives a segmented row drives this.
+// Outside a coloured section the "on" look is the ink fill (the section colour
+// is for the section's own switches, ~guiLayerStates). `states`: [[label,
+// on], ...] in the order of the old items; `on` is true for the state that is
+// lit. A click goes to the next state, as a row's did, and the model paints
+// over it if it says otherwise.
+~guiSwitch = { |states, opts|
+    var o = opts ? ();
+    var view = LooperTile().states_(states.collect { |st|
+            if(st[1] == true) { [st[0], ~gt[\onacc], ~gt[\ink]] } { [st[0], ~gt[\mute], nil] } })
+        .border_(~gt[\line]).font_(o[\font] ? ~guiSans.(13, true)).fixedHeight_(o[\height] ? 28)
+        .action_({ |t| o[\action] !? { |f| f.value(t.value) } });
+    (view: view, labels: states.collect(_[0]))
+};
 ~guiSegSet = { |seg, index|
     seg !? { |s| s[\view] !? { |v| if(v.isClosed.not) { v.value_(index ? -1) } } };
 };

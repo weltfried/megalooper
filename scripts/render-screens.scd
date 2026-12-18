@@ -401,7 +401,7 @@ Routine {
         ~renderPhase = 9.5 * tau;
         wait.(0.3);
         part.(find.(~guiWindow.view, "BREAK LOOPS") !? { |v| v.parent }, "perform-actions");
-        part.(find.(~guiWindow.view, "○ Record set"), "record-set");
+        part.(find.(~guiWindow.view, "Record set"), "record-set");
         goto.(\sound);
         part.(~renderParts[\buildBBCutPane], "cutter");
         part.(~renderParts[\buildGranularPane], "grains");
