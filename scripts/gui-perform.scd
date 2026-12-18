@@ -324,7 +324,7 @@
     var l = ~looper;
     var sa = ~rp.notNil and: { ~rp[\sa] == true } and: { ~megaSA.notNil };
     var columns, loopCol, cutCol, grainCol, fxCol, drumCol, synthCol, right, steppers;
-    var stepper, levels, newLoopTip, row, colScroll;
+    var stepper, levels, newLoopTip, row, colScroll, cue;
     ~performColumns = IdentityDictionary.new;
     ~performActions = IdentityDictionary.new;
 
@@ -745,9 +745,34 @@
             .flatten(1)
     )).margins_(0).spacing_(0));
     colScroll = ~guiScroll.(row).minWidth_(row.minSizeHint.width + 16).minHeight_(if(levels.notNil) { 90 } { 0 });
+    // A strip under the columns that says when one is cut: they scroll, and a
+    // laptop's scroll bar hides until it is used. It takes its 16 px only while
+    // something is cut, and it is counted in when asking whether something is,
+    // so it does not come and go as the room changes.
+    cue = UserView().canFocus_(false).fixedHeight_(16).visible_(false)
+        .toolTip_("A column here is taller than the room: scroll it (trackpad or wheel) for the rest.")
+        .drawFunc_({ |v|
+            var below = (row.bounds.height - colScroll.bounds.height - colScroll.visibleOrigin.y) > 2;
+            Pen.fillColor = ~gt[\panel];
+            Pen.addRect(Rect(0, 0, v.bounds.width, v.bounds.height));
+            Pen.fill;
+            Pen.stringInRect(if(below) { "▾ more" } { "▴ top" }, Rect(0, 0, v.bounds.width, v.bounds.height),
+                ~guiMono.(11, true), ~gt[\mute], QAlignment(\center));
+        });
+    ~performCueRefresh = {
+        var shown, total, need;
+        if(cue.isClosed.not and: { colScroll.isClosed.not } and: { row.isClosed.not }) {
+            shown = cue.visible;
+            total = colScroll.bounds.height + if(shown) { cue.bounds.height } { 0 };
+            need = row.bounds.height > (total + 2);
+            if(need != shown) { cue.visible_(need) };
+            if(need) { cue.refresh };
+        };
+    };
+    colScroll.action_({ ~performCueRefresh.() });
     pane.layout_(HLayout(
         [View().layout_(VLayout(*(
-            [[colScroll, stretch: 1]]
+            [[colScroll, stretch: 1], cue]
             ++ (levels !? { |v| [~guiRule.(), v] } ? [])
         )).margins_(0).spacing_(0)), stretch: 1],
         ~guiRule.(true),
@@ -761,6 +786,7 @@
         lp.sessionRec.onChange = { { ~guiSessionRecPaint !? { |f| f.value } }.defer };
     };
 
+    { ~performCueRefresh !? { |f| f.value } }.defer(0.3);
     ~performPaneMin = pane.minSizeHint.width;
     ~performPane = pane;
     ~guiSwapPane.(\perform, pane);
@@ -774,6 +800,9 @@
 ~performFit = { |width|
     var to = if(width < (~performPaneMin ? 0)) { 300 } { 400 };
     ~performRight !? { |v| if(v.isClosed.not and: { v.bounds.width != to }) { v.fixedWidth_(to) } };
+    // The window's size changed: whether a column is cut changed with it, once
+    // the layout has settled.
+    { ~performCueRefresh !? { |f| f.value } }.defer(0.15);
 };
 
 // ---- Painting ------------------------------------------------------------------------------
