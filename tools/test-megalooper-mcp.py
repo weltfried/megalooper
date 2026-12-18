@@ -137,7 +137,8 @@ class BridgeCase(unittest.TestCase):
             raise unittest.SkipTest("node is not installed")
 
     def env(self):
-        env = dict(os.environ, MEGALOOPER_REPLY_TIMEOUT=self.reply_timeout, MEGALOOPER_BRIEFS=self.briefs or NO_BRIEFS)
+        env = dict(os.environ, MEGALOOPER_REPLY_TIMEOUT=self.reply_timeout, MEGALOOPER_BRIEFS=self.briefs or NO_BRIEFS,
+                   MEGALOOPER_CUE_POLL="0.05")
         if self.remote:
             env["MEGALOOPER_REMOTE"] = self.remote
         return env
@@ -186,11 +187,14 @@ class Protocol:
                          ["get_context", "describe", "set_drum_pattern", "set_synth", "set_chain", "set_grains",
                           "set_cutter", "revert", "save_synth_preset", "save_sound", "save_drum_preset",
                           "save_grains_preset", "save_cutter_preset", "load_drum_preset", "load_synth_preset",
-                          "list_sets", "get_set", "get_set_state", "save_brief"])
+                          "list_sets", "get_set", "get_set_state", "save_brief", "cancel_moves", "wait_for_cue"])
         for t in tools:
             self.assertEqual(t["inputSchema"]["type"], "object")
         self.assertEqual({t["name"] for t in tools if t["annotations"]["readOnlyHint"]},
-                         {"get_context", "describe", "list_sets", "get_set", "get_set_state"})
+                         {"get_context", "describe", "list_sets", "get_set", "get_set_state", "wait_for_cue"})
+        self.assertEqual({t["name"] for t in tools if "when" in t["inputSchema"]["properties"]},
+                         {"set_drum_pattern", "load_drum_preset", "set_synth", "load_synth_preset", "set_cutter",
+                          "set_grains"})
         self.assertEqual({t["name"] for t in tools if t["annotations"].get("destructiveHint")},
                          {"save_drum_preset", "save_synth_preset", "save_sound", "save_grains_preset",
                           "save_cutter_preset", "save_brief"})
@@ -304,10 +308,46 @@ class Asking:
             ("load_drum_preset", {"name": "groove"}), ("load_drum_preset", {"name": "groove", "on": True}),
             ("load_synth_preset", {"name": "Bass Line"}),
             ("save_brief", {"name": "Drums", "text": "Wait.", "description": "d", "overwrite": True}),
+            ("load_drum_preset", {"name": "groove", "on": True, "when": "bar"}),
+            ("set_grains", {"on": True, "when": "pass"}),
+            ("cancel_moves", {"ids": [2, 3]}), ("cancel_moves", {}),
         ]
         for name, args in cases:
             text, err = self.tool(name, args)
             self.assertEqual((json.loads(text), err), ({"cmd": name, "args": args}, False), name)
+
+    def cues(self, counts):
+        """megalooper's cue answers, one count a request: the last one kept."""
+        asked = []
+
+        def answer(args):
+            n = counts[min(len(asked), len(counts) - 1)]
+            asked.append(n)
+            return {"ok": True, "result": {"count": n, "last": {"number": 2, "secondsAgo": 0.1} if n else None}}
+        self.start({"cue": answer})
+        return asked
+
+    def test_wait_for_cue_answers_the_next_cue_as_it_comes(self):
+        asked = self.cues([3, 3, 3, 4])
+        text, err = self.tool("wait_for_cue", {"seconds": 5})
+        got = json.loads(text)
+        self.assertEqual((err, got["cue"], got["count"]), (False, {"number": 2, "secondsAgo": 0.1}, 4))
+        self.assertLess(got["waited"], 2)
+        self.assertEqual(asked, [3, 3, 3, 4])
+
+    def test_wait_for_cue_after_a_count_already_passed_answers_at_once(self):
+        asked = self.cues([5])
+        text, err = self.tool("wait_for_cue", {"after": 4})
+        self.assertEqual((json.loads(text)["count"], err, len(asked)), (5, False, 1))
+
+    def test_wait_for_cue_with_none_coming_says_so_after_its_seconds(self):
+        self.cues([0])
+        start = time.monotonic()
+        text, err = self.tool("wait_for_cue", {"seconds": 1})
+        got = json.loads(text)
+        self.assertEqual((err, got["cue"], got["count"], got["waited"]), (False, None, 0, 1.0))
+        self.assertIn("again", got["about"])
+        self.assertLess(time.monotonic() - start, 4)
 
     def test_a_brief_saved_tells_the_app_its_prompts_changed(self):
         self.start({"save_brief": {"ok": True, "result": {"saved": "drums"}}})

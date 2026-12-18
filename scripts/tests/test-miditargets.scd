@@ -84,7 +84,9 @@ families = [
     [\count, "^count\\.(beatLight|countInLight|oddBarLight)$", 3],
     // Next and Previous with no SA; the knob and a control per preset come
     // with the presets.
-    [\drumPreset, "^sa\\.drums\\.preset\\.(next|previous|choose|recall\\.[a-z0-9]+(-[a-z0-9]+)*)$", 2]
+    [\drumPreset, "^sa\\.drums\\.preset\\.(next|previous|choose|recall\\.[a-z0-9]+(-[a-z0-9]+)*)$", 2],
+    // The players' cues for the AI (roadmap item 25, idea 8).
+    [\aiCue, "^ai\\.cue\\.[1-4]$", 4]
 ];
 familyOf = { |id| families.select { |f| f[1].matchRegexp(id.asString) }.collect { |f| f[0] } };
 // The Looper's, as table 4.2 lists them: the transport, the switches, the
@@ -469,10 +471,11 @@ protect {
     ("  on SA: " ++ v[0] ++ " controls, " ++ v[1] ++ " there").postln;
     // The utility, texture and space effects' 92 come with their devices,
     // which no chain holds to begin with; the drums' Next and Previous with a
-    // preset saved (none here yet).
+    // preset saved (none here yet); the AI's 4 cues with AI apps let in.
     ~tEq.("on SA every control is there: SA's and its kits' 6 trims beside the Looper's and Live's "
-        "(the views' 7 need the window, the effects in no chain their devices, Next and Previous a preset)",
-        v, [live[0] + 6, ((live[0] + 6) - 7) - 92 - 2]);
+        "(the views' 7 need the window, the effects in no chain their devices, Next and Previous a preset, "
+        "the AI's cues AI apps let in)",
+        v, [live[0] + 6, ((live[0] + 6) - 7) - 92 - 2 - 4]);
 
     // ---------------------------------------------------- SA's, driven --
     p = MegaSAFx.param(\filterFreq);

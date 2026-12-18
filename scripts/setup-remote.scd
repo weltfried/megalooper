@@ -58,8 +58,11 @@
         // The AI's changes, for the window's Revert (~app's \aiChanges): this
         // model comes and goes with the switch, ~app stays.
         ~remoteWatcher = SimpleController(~megaRemote)
-            .put(\aiChanges, { ~app !? { |a| a.changed(\aiChanges) } });
+            .put(\aiChanges, { ~app !? { |a| a.changed(\aiChanges) } })
+            .put(\aiCue, { |who, what, n| ~app !? { |a| a.changed(\aiCue, n) } });
     };
+    // The AI's moves armed for the grid, on Perform's count (Looper.upcoming).
+    ~looper !? { |l| l.upcomingMore = { ~megaRemote !? { |r| r.upcoming } ? [] }.inEnvir };
     ~app !? { |a| a.changed(\aiApps, ~remoteOn.()) };
 };
 
@@ -70,6 +73,12 @@
         ~remoteApply.();
         ~say !? { |f| f.value(if(on) { "AI apps may connect" } { "AI apps are shut out" }) };
     };
+};
+
+// A cue for the AI (1 to 4): MIDI's ai.cue.n and the Setup view's tiles.
+~remoteCue = { |n|
+    if(~megaRemote.isNil) { ~say !? { |f| f.value("No cue: AI apps are shut out (Setup, AI APPS)", \bad) } }
+        { ~megaRemote.cue(n) };
 };
 
 ~remoteRevert = {

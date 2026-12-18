@@ -173,9 +173,10 @@ small files in `remote/`, beside it, in megalooper's folder
 
 ## On stage, as a bandmate
 
-An answer takes a few seconds, and a change lands at once, not on the next
-bar line, so the AI is no drummer to count on for the downbeat. It can still
-make its own moves while you play. In an experiment, Claude Desktop ran the
+An answer takes a few seconds, so the AI is no drummer to count on for the
+downbeat. It can still make its own moves while you play, and land them on
+the loop's grid: you say *when*, it decides *what* (see **Cues and moves on
+the grid** below). In an experiment, Claude Desktop ran the
 set as the orchestrator: it kept asking megalooper what was playing (the
 loop's state and where the loop is now: bar, beat, a break, what is about to
 land), and made different decisions from what it saw, one thing while the
@@ -185,9 +186,11 @@ To build such a workflow:
 
 - **Say what to watch and what to do** in plain words, before the set: what
   to look at, how often, and what to change in each case.
-- **Choose moves that sound right whenever they land**: a drum pattern, an
-  effect's setting, one of your presets. Only the Cutter waits, for the
-  loop's next downbeat.
+- **Let moves land on the grid.** A change to the drums, the synth, the
+  Grains or the Cutter can wait for the next bar line, beat group or pass of
+  the loop instead of landing at once; ask for it in the brief. Effect chains
+  still change at once, so choose effect moves that sound right whenever
+  they land.
 - **Every look is a question to the AI service.** A long set uses your
   subscription's allowance faster, and the app must stay online all along.
 - **Let it see what you do.** With **Log every action** on, each look also
@@ -204,6 +207,35 @@ To build such a workflow:
   half-time…), and which time round the loop is playing (its pass, 1 the
   first time after the take). Say which you mean.
 - **Try it in a rehearsal first**, with **↶ Revert AI change** within reach.
+
+### Cues and moves on the grid
+
+**Cues.** Four cues, numbered 1 to 4, tell the AI that now is the time:
+map `ai.cue.1` to `ai.cue.4` to footswitches (MIDI map, **Rig**, **AI
+cues**), or press **1** to **4** beside **Cue the AI** on the Setup view to
+try a brief without them. The AI waits for one instead of asking
+megalooper what is playing every few seconds, so a long set spends less of
+your allowance. What each number means is up to you and the brief: "1: bring
+in the drums, 2: thin them out, 3: the ending".
+
+**Moves on the grid.** When the AI changes the drums, the synth, the Grains
+or the Cutter, or loads one of your drum or synth presets, it can ask for the
+change to land on the **next bar line**, the **next beat group** (2+2+3 in a
+7/8 bar) or the **next pass** of the loop. Perform's count counts down to it
+("AI MOVE IN"), so the bass player sees it coming, and the window says what
+is armed. Until it lands the AI can cancel it; once in, **↶ Revert AI
+change** takes it back like any other change. With the loop stopped, a move
+lands at once.
+
+A brief for both, in megalooper's words:
+
+```
+Wait for our cues (wait_for_cue) and do nothing between them.
+- Cue 1: load our drum preset with the drums on, when: bar.
+- Cue 2: thin the drums out (fewer hits on the hats), when: group.
+- Cue 3: switch the drums off, when: pass.
+Say in one line what you armed.
+```
 
 ### Briefs: your instructions, kept in megalooper
 
@@ -292,7 +324,7 @@ What the app is offered, for reference. You never call these yourself.
 |---|---|
 | `get_context` | What is playing and how it is set, the take included; where the loop is now, which time round it is and what is coming; what happened to the loop, by name (a take, an overdub, a multiply…); the AI's own changes by name; with Log every action, what was changed in the last minute |
 | `describe` | What every setting of the drums, the synth, the effects, the Grains or the Cutter means |
-| `set_drum_pattern` | Change a drum pattern (main or break), the steps' kit, the drums' switch |
+| `set_drum_pattern` | Change a drum pattern (main or break), the steps' kit, the drums' switch; at once or on the next bar line, beat group or pass (`when`), as `set_synth`, `set_grains`, `set_cutter` and the presets' loads can |
 | `set_synth` | Change the note sequence, the Wave synth, the sequencer's switch |
 | `set_chain` | Add, remove, move, set and switch effects |
 | `set_grains` | Change the Grains' settings, their window, their switch |
@@ -304,6 +336,8 @@ What the app is offered, for reference. You never call these yourself.
 | `get_set` | One recorded set in full: every take and what it played, every reading armed, landed or cancelled; with Log every action, every change, and only some seconds of it if asked |
 | `get_set_state` | How everything was set at a second of a set recorded with Log every action |
 | `save_brief` | Save a brief, or change one, for the prompt menu |
+| `wait_for_cue` | Wait for your next cue (a footswitch numbered 1 to 4), up to 50 seconds at a time |
+| `cancel_moves` | Take back changes armed for the grid before they land |
 
 Every change is checked before anything happens: a request with one wrong
 part changes nothing. Values outside a setting's range are moved into it,

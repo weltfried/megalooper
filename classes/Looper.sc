@@ -52,6 +52,10 @@ Looper {
     // later — and cancelled by a stop in the meantime. See startAnalysisMonitor.
     var monitorSynth, monitorResp, monitorOnsetResp, monitorWanted = false;
     var <>onMonitor;
+    // More of what upcoming lists, from outside the Looper: a Function of
+    // `now` answering (what:, at:, label:) Events (the AI's moves armed for the
+    // grid, MegaRemote.upcoming; setup-remote.scd sets it).
+    var <>upcomingMore;
     // ---- Autostart -----------------------------------------------------------
     // For a player with no footswitch (2026-11-12, the duo's idea for the
     // release): with `autostart` on and no loop, the looper waits, and the
@@ -858,6 +862,7 @@ Looper {
                 at: notesBackwardsAt)) };
             if(beatShift != 0) { list.add((what: \beatShift, at: beatShiftAt)) };
             rollPart !? { |p| p.at !? { |t| list.add((what: if(p.state == \landing) { \rollLands } { \roll }, at: t)) } };
+            upcomingMore !? { |f| f.value(now).do { |e| list.add(e) } };
         };
         ^list.asArray
     }

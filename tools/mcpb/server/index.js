@@ -30,13 +30,18 @@ const SPEC = JSON.parse(fs.readFileSync(
     .find((p) => fs.existsSync(p)), 'utf8'));
 const TOOL_NAMES = SPEC.tools.map((t) => t.name);
 const PASSED_ON = new Set(SPEC.passedOn);
-const ALWAYS_KEPT = new Set(['format', 'version', 'profile', 'standalone', 'tempo', 'aiChanges', 'aiChangeLabels']);
+const ALWAYS_KEPT = new Set(['format', 'version', 'profile', 'standalone', 'tempo', 'aiChanges', 'aiChangeLabels', 'aiMoves', 'cue']);
 const REPLY_TIMEOUT = Number(process.env.MEGALOOPER_REPLY_TIMEOUT) || 10;
 // What a brief file says it is (MegaRemote.briefFormat), and the newest
 // version this bridge reads.
 const BRIEF_FORMAT = 'megalooper brief';
 const BRIEF_NEWEST = 1;
 const POLL_MS = 20;
+// wait_for_cue: how often it asks megalooper for the cue count, and how long
+// it waits at most (an app's call gives up after about a minute).
+const CUE_POLL_MS = (Number(process.env.MEGALOOPER_CUE_POLL) || 0.25) * 1000;
+const CUE_WAIT_DEFAULT = 30;
+const CUE_WAIT_MAX = 50;
 
 class NotReachable extends Error {}
 
@@ -217,11 +222,34 @@ async function callTool(name, args) {
       return [JSON.stringify(ctx), false];
     }
     if (name === 'describe') return [JSON.stringify(await ask('describe', { topic: args.topic })), false];
+    if (name === 'wait_for_cue') return [JSON.stringify(await waitForCue(args)), false];
     if (PASSED_ON.has(name)) return [JSON.stringify(await ask(name, args)), false];
     return [`There is no tool ${name}.`, true];
   } catch (e) {
     if (e instanceof NotReachable) return [e.message, true];
     throw e;
+  }
+}
+
+// The next cue after `after` (the count now when not given), asked for every
+// CUE_POLL_MS, or none after `seconds`. The waiting is here, not in
+// megalooper: it answers every request at once.
+async function waitForCue(args) {
+  let seconds = typeof args.seconds === 'number' && Number.isFinite(args.seconds) ? args.seconds : CUE_WAIT_DEFAULT;
+  seconds = Math.min(Math.max(seconds, 1), CUE_WAIT_MAX);
+  const start = Date.now();
+  let cue = await ask('cue');
+  const after = Number.isInteger(args.after) ? args.after : (cue.count || 0);
+  for (;;) {
+    if ((cue.count || 0) > after) {
+      return { cue: cue.last ?? null, count: cue.count, waited: Math.round((Date.now() - start) / 100) / 10 };
+    }
+    if (Date.now() - start >= seconds * 1000) {
+      return { cue: null, count: cue.count, waited: Math.round(seconds * 10) / 10,
+        about: 'No cue came. Call wait_for_cue again to keep waiting (with after: count).' };
+    }
+    await sleep(CUE_POLL_MS);
+    cue = await ask('cue');
   }
 }
 

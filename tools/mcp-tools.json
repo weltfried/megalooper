@@ -7,8 +7,9 @@
   "2025-03-26",
   "2024-11-05"
  ],
- "instructions": "megalooper is a live looper for one or two instruments, with drums, a note sequencer with a synth, effect chains, a granular layer (the grains) and a cutter over the loop. Call get_context first to see what is playing and how it is set (the loop's meter, which may be uneven bars like 7+7+7+8/8, how its bars are grouped (2+2+3), where the playhead is and what is about to land, its tempo, the drum patterns, the note sequence, the chains, the grains, the cutter), and loop.take: what the player played, per bar a grid of sixteenths with the hits' pitches and the chords heard. Fit drums and synth lines to it when asked for something that goes with the loop. Call describe for what the settings mean before changing them. The drums (set_drum_pattern), the synth (set_synth), the effect chains (set_chain), the grains (set_grains) and the cutter (set_cutter) can be changed and every change taken back (revert); the player's own drum and synth presets can be loaded (load_drum_preset, load_synth_preset), as a start to change or to hear one they name; the player hears a change at once, so change what was asked for, say what you changed, and offer to revert. The drums play only while their switch is on (drums.on). The player's New loop setting may switch them off as a new loop is recorded, so that they wait for a cue: asked to start, play or bring in drums, you are that cue, so switch them on yourself (on: true, with load_drum_preset or set_drum_pattern) rather than asking the player to. Plugins (an amp, say) are the player's: you may move or switch them, not add, remove or set them; a synth preset of the player's may bring its own instrument plugin. The sets recorded before are there to learn from: list_sets lists them, get_set tells one in full (each take, what was played on its bar grid, the reading the analyser applied and what the players changed). Use them between rehearsals to answer what was played, what the analyser got wrong, or to write parts for a take from a past set. Asked to play along on stage, keep reading get_context (parts loop and now: whether the loop runs, where it is, which pass of it is playing, what happened to it, what is about to land) and make your moves from what you see; an answer takes seconds and a change lands at once, not on a bar line, so prefer changes that sound right whenever they land. Hold the players' words against what the context names, not against how the loop looks: a new loop is a take or a nextLoop in loop.events, and loop.number counts them since megalooper started, loop.takes the takes alone; a clear resets neither (players record another loop by clearing and taking again: count takes for that, as a next loop is no take); an overdub, a multiply (the same loop, longer), half-time or an undo is not a new loop; the times round a loop are now.pass. When a player's words could mean more than one of these (\"the second loop\": a second take, an overdub, or the loop's second pass), ask before the set rather than guess. The players keep briefs, their standing instructions for a set, in megalooper; they reach you as prompts they pick in the app. Asked to save one, or to change one after a rehearsal, call save_brief with its whole text in the context's words (to change one: its name and overwrite: true), and say what you changed; when their words could mean more than one gesture, ask before saving.",
+ "instructions": "megalooper is a live looper for one or two instruments, with drums, a note sequencer with a synth, effect chains, a granular layer (the grains) and a cutter over the loop. Call get_context first to see what is playing and how it is set (the loop's meter, which may be uneven bars like 7+7+7+8/8, how its bars are grouped (2+2+3), where the playhead is and what is about to land, its tempo, the drum patterns, the note sequence, the chains, the grains, the cutter), and loop.take: what the player played, per bar a grid of sixteenths with the hits' pitches and the chords heard. Fit drums and synth lines to it when asked for something that goes with the loop. Call describe for what the settings mean before changing them. The drums (set_drum_pattern), the synth (set_synth), the effect chains (set_chain), the grains (set_grains) and the cutter (set_cutter) can be changed and every change taken back (revert); the player's own drum and synth presets can be loaded (load_drum_preset, load_synth_preset), as a start to change or to hear one they name; the player hears a change at once, so change what was asked for, say what you changed, and offer to revert. The drums play only while their switch is on (drums.on). The player's New loop setting may switch them off as a new loop is recorded, so that they wait for a cue: asked to start, play or bring in drums, you are that cue, so switch them on yourself (on: true, with load_drum_preset or set_drum_pattern) rather than asking the player to. Plugins (an amp, say) are the player's: you may move or switch them, not add, remove or set them; a synth preset of the player's may bring its own instrument plugin. The sets recorded before are there to learn from: list_sets lists them, get_set tells one in full (each take, what was played on its bar grid, the reading the analyser applied and what the players changed). Use them between rehearsals to answer what was played, what the analyser got wrong, or to write parts for a take from a past set. Asked to play along on stage, the players own when and you own what: wait for their cue (wait_for_cue; get_context's cue says the last, and the brief what each number means) rather than acting on a timer, then look at get_context (parts loop and now: whether the loop runs, where it is, which pass of it is playing, what happened to it, what is about to land) and make the move prepared for that cue. An answer takes seconds, so land a change on the grid with when (bar, group or pass) rather than at once: it waits for its line, Perform shows it coming, and get_context's aiMoves says what waits and what landed; cancel_moves takes back what has not landed yet. Hold the players' words against what the context names, not against how the loop looks: a new loop is a take or a nextLoop in loop.events, and loop.number counts them since megalooper started, loop.takes the takes alone; a clear resets neither (players record another loop by clearing and taking again: count takes for that, as a next loop is no take); an overdub, a multiply (the same loop, longer), half-time or an undo is not a new loop; the times round a loop are now.pass. When a player's words could mean more than one of these (\"the second loop\": a second take, an overdub, or the loop's second pass), ask before the set rather than guess. The players keep briefs, their standing instructions for a set, in megalooper; they reach you as prompts they pick in the app. Asked to save one, or to change one after a rehearsal, call save_brief with its whole text in the context's words (to change one: its name and overwrite: true), and say what you changed; when their words could mean more than one gesture, ask before saving.",
  "passedOn": [
+  "cancel_moves",
   "get_set",
   "get_set_state",
   "list_sets",
@@ -31,7 +32,7 @@
   {
    "name": "get_context",
    "title": "What megalooper is playing",
-   "description": "The running megalooper's state: the loop (state; the meter reading: signature, bars in units of 1/denominator, each bar's beat groups (2+2+3 for 7/8), bpm in quarter notes, length in seconds, and how the take's loudness fits it: accentFit 0..1 for a meter, barLineAccent for uneven bars, the bar lines against the mean hit; and take, what the first take played: per bar a grid of sixteenths, X a strong hit, x a hit, . none, the hits with their strength and pitch, the chords heard; number, which loop is there, counted since megalooper started (a clear does not reset it; null with no loop): a take or a next loop is the next one, an overdub or a multiply is not; takes, how many takes since then (a next loop is none); and events, what happened to the loop by name since megalooper started, oldest first: record, take, overdub, overdubEnd, multiply, nextLoop, undo, stop, play, halfTime, beatShift, reading, clear, each with secondsAgo and the pass it came in), now (where the playhead is: pass, which time round the loop is playing, 1 the first after its take; bar, beat and beat group; half-time, reverse, notes backwards and staccato, the roll, a break, a dissolve, the arc's intensity, and what lands on a coming boundary), the drums (on, their switch: false while they are silent; both step patterns, main and break, the kits and their pads, and kitLevels: how far megalooper levelled each kit, in dB; presets, the drum presets saved in the Drums view, and loadedPreset, the one it shows as loaded), the synth (the note sequencer's pattern and the Wave synth's settings; presets and loadedPreset, as the Synth view has them), every effect chain (devices in order, their switches and settings), the grains (on, settings, grain window, whether they follow the chords) and the cutter (on, mode, its voices). recent (with Log every action on in megalooper): what the players and you changed in the last minute, oldest first, each with how long ago, the part, what, its arguments and by: player or ai. Ask for some parts only to keep the answer short. aiChangeLabels lists your own changes revert can take back, oldest first.",
+   "description": "The running megalooper's state: the loop (state; the meter reading: signature, bars in units of 1/denominator, each bar's beat groups (2+2+3 for 7/8), bpm in quarter notes, length in seconds, and how the take's loudness fits it: accentFit 0..1 for a meter, barLineAccent for uneven bars, the bar lines against the mean hit; and take, what the first take played: per bar a grid of sixteenths, X a strong hit, x a hit, . none, the hits with their strength and pitch, the chords heard; number, which loop is there, counted since megalooper started (a clear does not reset it; null with no loop): a take or a next loop is the next one, an overdub or a multiply is not; takes, how many takes since then (a next loop is none); and events, what happened to the loop by name since megalooper started, oldest first: record, take, overdub, overdubEnd, multiply, nextLoop, undo, stop, play, halfTime, beatShift, reading, clear, each with secondsAgo and the pass it came in), now (where the playhead is: pass, which time round the loop is playing, 1 the first after its take; bar, beat and beat group; half-time, reverse, notes backwards and staccato, the roll, a break, a dissolve, the arc's intensity, and what lands on a coming boundary), the drums (on, their switch: false while they are silent; both step patterns, main and break, the kits and their pads, and kitLevels: how far megalooper levelled each kit, in dB; presets, the drum presets saved in the Drums view, and loadedPreset, the one it shows as loaded), the synth (the note sequencer's pattern and the Wave synth's settings; presets and loadedPreset, as the Synth view has them), every effect chain (devices in order, their switches and settings), the grains (on, settings, grain window, whether they follow the chords) and the cutter (on, mode, its voices). recent (with Log every action on in megalooper): what the players and you changed in the last minute, oldest first, each with how long ago, the part, what, its arguments and by: player or ai. Ask for some parts only to keep the answer short. aiChangeLabels lists your own changes revert can take back, oldest first. aiMoves: your changes armed for a bar line, a beat group or a pass (when), waiting and landed. cue: the players' cues for you, numbered 1 to 4, how many so far and the last.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -114,6 +115,16 @@
      "on": {
       "type": "boolean",
       "description": "Whether the drums play: their switch, drums.on in get_context. It goes after the pattern and the kit, so the drums come in with them."
+     },
+     "when": {
+      "type": "string",
+      "enum": [
+       "now",
+       "bar",
+       "group",
+       "pass"
+      ],
+      "description": "When it lands: now (the default), or on the loop's grid, armed until then: bar (the next bar line), group (the next beat group's head, as loop.reading.groups has them: 2+2+3 in 7/8), pass (the loop's next start). Perform shows it coming; the answer gives its id and how far its line is; it is checked as it lands, and get_context's aiMoves says whether it went in. cancel_moves takes it back before. With the loop not playing it lands at once."
      }
     },
     "additionalProperties": false
@@ -143,6 +154,16 @@
      "on": {
       "type": "boolean",
       "description": "Whether the sequencer plays."
+     },
+     "when": {
+      "type": "string",
+      "enum": [
+       "now",
+       "bar",
+       "group",
+       "pass"
+      ],
+      "description": "When it lands: now (the default), or on the loop's grid, armed until then: bar (the next bar line), group (the next beat group's head, as loop.reading.groups has them: 2+2+3 in 7/8), pass (the loop's next start). Perform shows it coming; the answer gives its id and how far its line is; it is checked as it lands, and get_context's aiMoves says whether it went in. cancel_moves takes it back before. With the loop not playing it lands at once."
      }
     },
     "additionalProperties": false
@@ -268,6 +289,16 @@
      "on": {
       "type": "boolean",
       "description": "Whether the layer plays."
+     },
+     "when": {
+      "type": "string",
+      "enum": [
+       "now",
+       "bar",
+       "group",
+       "pass"
+      ],
+      "description": "When it lands: now (the default), or on the loop's grid, armed until then: bar (the next bar line), group (the next beat group's head, as loop.reading.groups has them: 2+2+3 in 7/8), pass (the loop's next start). Perform shows it coming; the answer gives its id and how far its line is; it is checked as it lands, and get_context's aiMoves says whether it went in. cancel_moves takes it back before. With the loop not playing it lands at once."
      }
     },
     "additionalProperties": false
@@ -343,6 +374,16 @@
      "on": {
       "type": "boolean",
       "description": "Whether the cutter plays."
+     },
+     "when": {
+      "type": "string",
+      "enum": [
+       "now",
+       "bar",
+       "group",
+       "pass"
+      ],
+      "description": "When it lands: now (the default), or on the loop's grid, armed until then: bar (the next bar line), group (the next beat group's head, as loop.reading.groups has them: 2+2+3 in 7/8), pass (the loop's next start). Perform shows it coming; the answer gives its id and how far its line is; it is checked as it lands, and get_context's aiMoves says whether it went in. cancel_moves takes it back before. With the loop not playing it lands at once."
      }
     },
     "additionalProperties": false
@@ -525,6 +566,16 @@
      "on": {
       "type": "boolean",
       "description": "Switch the drums on (true) or off (false) with the preset; left out, the switch stays as it is."
+     },
+     "when": {
+      "type": "string",
+      "enum": [
+       "now",
+       "bar",
+       "group",
+       "pass"
+      ],
+      "description": "When it lands: now (the default), or on the loop's grid, armed until then: bar (the next bar line), group (the next beat group's head, as loop.reading.groups has them: 2+2+3 in 7/8), pass (the loop's next start). Perform shows it coming; the answer gives its id and how far its line is; it is checked as it lands, and get_context's aiMoves says whether it went in. cancel_moves takes it back before. With the loop not playing it lands at once."
      }
     },
     "required": [
@@ -549,6 +600,16 @@
      "name": {
       "type": "string",
       "description": "A preset from synth.presets in get_context."
+     },
+     "when": {
+      "type": "string",
+      "enum": [
+       "now",
+       "bar",
+       "group",
+       "pass"
+      ],
+      "description": "When it lands: now (the default), or on the loop's grid, armed until then: bar (the next bar line), group (the next beat group's head, as loop.reading.groups has them: 2+2+3 in 7/8), pass (the loop's next start). Perform shows it coming; the answer gives its id and how far its line is; it is checked as it lands, and get_context's aiMoves says whether it went in. cancel_moves takes it back before. With the loop not playing it lands at once."
      }
     },
     "required": [
@@ -650,7 +711,7 @@
   {
    "name": "save_brief",
    "title": "Save a brief",
-   "description": "Save a brief: the players' standing instructions for you in a set (\"bring in the drums on our second take's second pass\"), kept in megalooper and offered in the app's prompt menu (in Claude Desktop: + then megalooper). Give its whole text, written in the context's words (loop.takes, now.pass, loop.events, drums.on…) so it means one thing, and a line on what it does. To change a brief after a rehearsal, give its name, the whole new text and overwrite: true. A name already taken is refused unless overwrite is true: ask the players first. The menu has it at once, or after the app is restarted.",
+   "description": "Save a brief: the players' standing instructions for you in a set (\"bring in the drums on our second take's second pass\"), kept in megalooper and offered in the app's prompt menu (in Claude Desktop: + then megalooper). Give its whole text, written in the context's words (loop.takes, now.pass, loop.events, drums.on\u2026) so it means one thing, and a line on what it does. To change a brief after a rehearsal, give its name, the whole new text and overwrite: true. A name already taken is refused unless overwrite is true: ask the players first. The menu has it at once, or after the app is restarted.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -681,6 +742,58 @@
     "readOnlyHint": false,
     "destructiveHint": true,
     "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "cancel_moves",
+   "title": "Cancel moves waiting for the grid",
+   "description": "Take back changes armed with when (bar, group or pass) before they land: those named by ids (get_context's aiMoves.waiting), or every one waiting. Nothing that already landed is touched (revert is for that).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "The moves' ids; left out, every move waiting."
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "wait_for_cue",
+   "title": "Wait for the players' cue",
+   "description": "Wait for the players' next cue, a footswitch numbered 1 to 4 (get_context's cue), instead of reading the context again and again: answers as soon as one comes, with its number and how many have come, or after seconds with none (cue: null). What a number means is the brief's. Then look (get_context) and make the move prepared for it, landing it on the grid with when.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "seconds": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 50,
+      "description": "How long to wait, at most (default 30, up to 50). Call it again to keep waiting."
+     },
+     "after": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Wait for a cue after this count (cue.count as you last saw it); left out, the count now, so only a new cue answers."
+     }
+    },
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": false,
     "openWorldHint": false
    }
   }

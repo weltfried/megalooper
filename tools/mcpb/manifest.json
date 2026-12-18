@@ -103,6 +103,14 @@
     {
       "name": "save_brief",
       "description": "Save or change a brief, the players' standing instructions for a set, offered in the prompt menu."
+    },
+    {
+      "name": "cancel_moves",
+      "description": "Take back changes armed for a bar line, group or pass before they land."
+    },
+    {
+      "name": "wait_for_cue",
+      "description": "Wait for the players' next cue (a footswitch numbered 1 to 4)."
     }
   ],
   "keywords": [

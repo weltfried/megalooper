@@ -53,9 +53,14 @@ PASSED_ON = set(SPEC["passedOn"])
 BRIEF_FORMAT = "megalooper brief"
 BRIEF_NEWEST = 1
 # Parts get_context always keeps, whatever `parts` asks.
-ALWAYS_KEPT = {"format", "version", "profile", "standalone", "tempo", "aiChanges", "aiChangeLabels"}
+ALWAYS_KEPT = {"format", "version", "profile", "standalone", "tempo", "aiChanges", "aiChangeLabels", "aiMoves", "cue"}
 REPLY_TIMEOUT = float(os.environ.get("MEGALOOPER_REPLY_TIMEOUT") or 10.0)
 POLL = 0.02
+# wait_for_cue: how often it asks megalooper for the cue count, and how long
+# it waits at most (an app's call gives up after about a minute).
+CUE_POLL = float(os.environ.get("MEGALOOPER_CUE_POLL") or 0.25)
+CUE_WAIT_DEFAULT = 30.0
+CUE_WAIT_MAX = 50.0
 
 
 class NotReachable(Exception):
@@ -229,11 +234,37 @@ def call_tool(name, arguments):
             return json.dumps(ctx, ensure_ascii=False), False
         if name == "describe":
             return json.dumps(ask("describe", {"topic": arguments.get("topic")}), ensure_ascii=False), False
+        if name == "wait_for_cue":
+            return json.dumps(wait_for_cue(arguments), ensure_ascii=False), False
         if name in PASSED_ON:
             return json.dumps(ask(name, arguments), ensure_ascii=False), False
         return "There is no tool %r." % name, True
     except NotReachable as e:
         return str(e), True
+
+
+def wait_for_cue(arguments):
+    """The next cue after `after` (the count now when not given), asked for
+    every CUE_POLL seconds, or none after `seconds`. The waiting is here, not
+    in megalooper: it answers every request at once."""
+    seconds = arguments.get("seconds")
+    if not isinstance(seconds, (int, float)) or isinstance(seconds, bool):
+        seconds = CUE_WAIT_DEFAULT
+    seconds = min(max(float(seconds), 1.0), CUE_WAIT_MAX)
+    start = time.monotonic()
+    cue = ask("cue")
+    after = arguments.get("after")
+    if not isinstance(after, int) or isinstance(after, bool):
+        after = cue.get("count", 0)
+    while True:
+        if cue.get("count", 0) > after:
+            return {"cue": cue.get("last"), "count": cue.get("count"),
+                    "waited": round(time.monotonic() - start, 1)}
+        if time.monotonic() - start >= seconds:
+            return {"cue": None, "count": cue.get("count"), "waited": round(seconds, 1),
+                    "about": "No cue came. Call wait_for_cue again to keep waiting (with after: count)."}
+        time.sleep(CUE_POLL)
+        cue = ask("cue")
 
 
 # ---- MCP: JSON-RPC 2.0, one message a line ------------------------------------------

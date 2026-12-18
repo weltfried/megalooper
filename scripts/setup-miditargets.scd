@@ -165,6 +165,15 @@
         ['looper.nextReading', "Next reading", { ~looper.nextReading }, "Reading"]
     ].do { |e| add.(e[0], e[1], "Perform", \trigger, (group: e[3], fire: e[2], available: looper)) };
 
+    // Cues for the AI (roadmap item 25, idea 8; MegaRemote.cue): what a
+    // number means is the brief's. There while AI apps may connect.
+    (1..4).do { |n|
+        add.(("ai.cue." ++ n).asSymbol, "Cue " ++ n, "Rig", \trigger, (group: "AI cues",
+            fire: { ~remoteCue.(n) },
+            available: { ~megaRemote.notNil },
+            why: "AI apps are shut out (Setup, AI APPS)"))
+    };
+
     // Switches: a press flips one through the model's own toggle.
     // Reverse: lit for the direction it plays in once what is armed lands
     // (backwards, or armed to be); set, it presses only where that is not

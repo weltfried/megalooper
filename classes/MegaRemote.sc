@@ -55,6 +55,12 @@ MegaRemote {
     // sound (a Function, run once), and how many such sounds were written
     // (their files are numbered).
     var pendingSwitch, stateCount = 0;
+    // The AI's moves armed for the grid (roadmap item 25, idea 9), oldest
+    // first: (id:, command:, args:, when:, at:, label:), `at` the wall time
+    // (SystemClock seconds) of the line it lands on. `landed` the last few
+    // that did: (id:, label:, when:, ok:, error:, at:). Cues (idea 8): how many
+    // came, and the last (number:, at:).
+    var <moves, <landed, moveCount = 0, <cueCount = 0, <lastCue;
 
     // Every notification it says (`changed(what, args...)`): a \state (its
     // arguments are the new value) or an \event (something that happened),
@@ -63,7 +69,9 @@ MegaRemote {
     // holds the class to the table (test-notifications.scd).
     *notifications {
         ^(
-            aiChanges: [\state, [\count], "how many of the AI's changes Revert can take back"]
+            aiChanges: [\state, [\count], "how many of the AI's changes Revert can take back"],
+            aiMoves: [\state, [\count], "how many of the AI's moves wait for their bar line, group or pass"],
+            aiCue: [\event, [\number, \count], "a cue for the AI: its number (1 to 4) and how many so far"]
         )
     }
 
@@ -112,6 +120,8 @@ MegaRemote {
     stop {
         var text;
         pendingSwitch !? { |go| this.prRunPendingSwitch(go) };
+        // Moves still waiting never land: whoever armed them is shut out.
+        moves = nil;
         responder !? { |r| r.free };
         responder = nil;
         onShutDown !? { |f| ShutDown.remove(f) };
@@ -198,6 +208,15 @@ MegaRemote {
     }
 
     prAnswer { |command, args|
+        var when = args !? { |a| a.at("when") };
+        if(when.notNil and: { when != "now" }) {
+            ^try { this.prArm(command, args, when) } { |err|
+                this.class.failure("megalooper failed to answer: " ++ err.errorString) }
+        };
+        ^this.prAnswerNow(command, args)
+    }
+
+    prAnswerNow { |command, args|
         ^try {
             case
             { command == "ping" } {
@@ -206,7 +225,8 @@ MegaRemote {
             }
             { command == "context" } {
                 this.class.success(this.class.context(source.value).add("aiChanges", this.changeCount)
-                    .add("aiChangeLabels", this.changeLabels))
+                    .add("aiChangeLabels", this.changeLabels).add("aiMoves", this.movesOf)
+                    .add("cue", this.cueOf))
             }
             { command == "list_sets" } { this.class.listSets(source.value, args) }
             { command == "get_set" } { this.class.getSet(source.value, args) }
@@ -229,6 +249,8 @@ MegaRemote {
             { command == "load_drum_preset" } { this.loadDrumPreset(args) }
             { command == "load_synth_preset" } { this.loadSynthPreset(args) }
             { command == "save_brief" } { this.saveBrief(args) }
+            { command == "cancel_moves" } { this.cancelMoves(args) }
+            { command == "cue" } { this.class.success(this.cueOf) }
             { this.class.failure("no command " ++ command.asString.quote ++ "; there are "
                 ++ this.class.commands.join(", ")) }
         } { |err| this.class.failure("megalooper failed to answer: " ++ err.errorString) }
@@ -237,7 +259,7 @@ MegaRemote {
     *commands { ^#["ping", "context", "describe", "set_drum_pattern", "set_synth", "set_chain", "set_grains",
         "set_cutter", "revert", "save_drum_preset", "save_synth_preset", "save_sound", "save_grains_preset",
         "save_cutter_preset", "load_drum_preset", "load_synth_preset", "list_sets", "get_set", "get_set_state",
-        "save_brief"] }
+        "save_brief", "cancel_moves", "cue"] }
 
     *success { |result| ^this.obj([\ok, true, \result, result]) }
     *failure { |why| ^this.obj([\ok, false, \error, why]) }
@@ -248,6 +270,173 @@ MegaRemote {
         var o = MegaJsonObject.new;
         pairs.pairsDo { |k, v| o.add(k, v) };
         ^o
+    }
+
+    // ---- moves that land on the grid (roadmap item 25, idea 9) ---------------------
+    // A change asked `when`: "bar" (the next bar line), "group" (the next beat
+    // group's head: 2+2+3 in 7/8), "pass" (the loop's next start), or "now"
+    // (the default). Checked when it lands, as a change asked now is: the
+    // answer says it is armed, its id and how far its line is; the window says
+    // it, and Perform's count counts to it (Looper.upcomingMore). A line
+    // nearer than landLead is decided already, so the one after it. A loop not
+    // playing has no lines: the change lands at once, and says so.
+    *whens { ^#["now", "bar", "group", "pass"] }
+    *landable { ^#["set_drum_pattern", "load_drum_preset", "set_synth", "load_synth_preset",
+        "set_cutter", "set_grains"] }
+    // Those the drums' scheduler plays: it decides its steps `lead` ahead, so
+    // these go in that long before the line (and its margin), as a drum
+    // preset recalled for a bar line does (MegaSADrums.recallPreset): the
+    // steps before the line keep what was there.
+    *sequenced { ^#["set_drum_pattern", "load_drum_preset", "set_synth", "load_synth_preset"] }
+    *landLead { ^0.15 }
+    *landedKept { ^8 }
+
+    // The wall time of the line `when` names, the first one after `from`; nil
+    // when the loop is not playing (nothing to land on); a String when the
+    // line cannot be found (why).
+    *landingAt { |looper, when, from|
+        var dur = looper.loopDuration, pos, secs, sp;
+        if(#[\playing, \overdubbing].includes(looper.state).not or: { dur <= 0 }) { ^nil };
+        if(when == "pass") { ^looper.prNextBoundaryAt(from) };
+        if(looper.reverseFlag) {
+            ^"the loop plays backwards: a move lands on a bar line or a group only forwards; use pass or now"
+        };
+        sp = looper.speed;
+        pos = looper.passStart !? { |t0| ((from - t0) * sp).mod(dur) };
+        secs = pos !? { |p| MeterDecision.edgeIn(p, looper.countResult, dur, when.asSymbol) };
+        if(secs.isNil) { ^"the loop has no bar grid (no reading of its meter): use pass or now" };
+        ^from + (secs / sp)
+    }
+
+    // What a move changes, for the window and the context.
+    *moveLabel { |command, args|
+        var name = args !? { |a| a.at("name") };
+        ^switch(command,
+            "set_drum_pattern", { "the drums" },
+            "load_drum_preset", { "the drum preset " ++ name.asString.quote },
+            "set_synth", { "the synth" },
+            "load_synth_preset", { "the synth preset " ++ name.asString.quote },
+            "set_cutter", { "the cutter" },
+            "set_grains", { "the grains" },
+            { command.asString })
+    }
+
+    prArm { |command, args, when|
+        var src = source.value, looper = this.prLooper(src), drums, now = SystemClock.seconds, at, early = 0, move, answer;
+        if(this.class.whens.includesEqual(when).not) {
+            ^this.class.failure("when is one of " ++ this.class.whens.join(", "))
+        };
+        if(this.class.landable.includesEqual(command).not) {
+            ^this.class.failure("when is for " ++ this.class.landable.join(", ") ++ "; " ++ command.asString
+                ++ " lands at once")
+        };
+        at = looper !? { |l| this.class.landingAt(l, when, now + this.class.landLead) };
+        if(at.isString) { ^this.class.failure(at) };
+        if(at.isNil) {
+            answer = this.prAnswerNow(command, args);
+            answer.at(\result) !? { |r| if(r.isKindOf(MegaJsonObject)) {
+                r.add("landed", "at once: the loop is not playing, so there is no " ++ when ++ " to wait for") } };
+            ^answer
+        };
+        if(this.class.sequenced.includesEqual(command)) {
+            drums = this.prDrums(src);
+            early = drums !? { |d| d.lead + d.margin } ? 0;
+        };
+        moves = moves ?? { List.new };
+        moveCount = moveCount + 1;
+        move = (id: moveCount, command: command, args: args, when: when, at: at,
+            landAt: (at - early).max(now), label: this.class.moveLabel(command, args));
+        moves.add(move);
+        SystemClock.schedAbs(move[\landAt], { this.prLand(move); nil });
+        this.changed(\aiMoves, moves.size);
+        this.prSay(src, "The AI armed " ++ move[\label] ++ " for the next " ++ this.class.whenWord(when)
+            ++ " (it can cancel it)");
+        ^this.class.success(this.class.obj([\armed, true, \id, move[\id], \what, move[\label], \when, when,
+            \inSeconds, (at - now).round(0.01), \aiMoves, moves.size,
+            \about, "Armed: it lands on that line, and is checked then. cancel_moves takes it back before; "
+                "get_context's aiMoves says what waits and what landed."]))
+    }
+
+    *whenWord { |when| ^switch(when, "bar", { "bar line" }, "group", { "beat group" }, "pass", { "pass of the loop" }, { when }) }
+
+    // A move on its line: answered as if asked now, with what it answered kept.
+    prLand { |move|
+        var src, answer;
+        if(moves.isNil or: { moves.includes(move).not }) { ^this };
+        moves.remove(move);
+        src = source.value;
+        applying = move[\command];
+        answer = this.prAnswerNow(move[\command], move[\args]);
+        applying = nil;
+        landed = landed ?? { List.new };
+        landed.add((id: move[\id], label: move[\label], when: move[\when], at: SystemClock.seconds,
+            ok: answer.at(\ok) != false, error: answer.at(\error)));
+        while { landed.size > this.class.landedKept } { landed.removeAt(0) };
+        if(answer.at(\ok) == false) {
+            ("MegaRemote: the move " ++ move[\label] ++ " did not land: " ++ answer.at(\error).asString).postln;
+            this.prSay(src, "The AI's move did not land (" ++ move[\label] ++ "): " ++ answer.at(\error).asString);
+        };
+        this.changed(\aiMoves, moves.size);
+    }
+
+    // `ids` given: those; none: every move waiting. What was dropped.
+    cancelMoves { |args|
+        var ids = args !? { |a| a.at("ids") }, dropped;
+        if(ids.notNil and: { ids.isArray.not or: { ids.any { |i| i.isNumber.not } } }) {
+            ^this.class.failure("ids is a list of the moves' ids (get_context's aiMoves.waiting)")
+        };
+        moves = moves ?? { List.new };
+        dropped = if(ids.isNil) { moves.copy } { moves.select { |m| ids.any { |i| i == m[\id] } } };
+        dropped.do { |m| moves.remove(m) };
+        if(dropped.notEmpty) {
+            this.changed(\aiMoves, moves.size);
+            this.prSay(source.value, "The AI cancelled " ++ dropped.collect { |m| m[\label] }.join(", "));
+        };
+        ^this.class.success(this.class.obj([\cancelled, dropped.collect { |m| m[\id] }.asArray,
+            \waiting, moves.size]))
+    }
+
+    // For Perform's count: (what: \ai, at:, label:) per move waiting.
+    upcoming { ^(moves ? []).collect { |m| (what: \ai, at: m[\at], label: m[\label]) }.asArray }
+
+    movesOf {
+        var now = SystemClock.seconds;
+        ^this.class.obj([
+            \about, "The changes you asked to land on a bar line, a beat group or a pass of the loop "
+                "(when: bar, group or pass, on set_drum_pattern, load_drum_preset, set_synth, "
+                "load_synth_preset, set_cutter, set_grains). waiting: armed, with how far their line is; "
+                "landed: the last few, and whether they went in (they are checked as they land). "
+                "cancel_moves takes waiting ones back.",
+            \waiting, (moves ? []).collect { |m| this.class.obj([\id, m[\id], \what, m[\label],
+                \when, m[\when], \inSeconds, (m[\at] - now).max(0).round(0.01)]) }.asArray,
+            \landed, (landed ? []).collect { |m| this.class.obj([\id, m[\id], \what, m[\label],
+                \when, m[\when], \secondsAgo, (now - m[\at]).max(0).round(0.1), \ok, m[\ok], \error, m[\error]]) }.asArray
+        ])
+    }
+
+    // ---- cues (roadmap item 25, idea 8) -------------------------------------------------
+    // A player's cue for the AI, 1 to 4 (MIDI targets ai.cue.1 to ai.cue.4, the
+    // Setup view's AI APPS tiles). The AI sees it in get_context's cue and
+    // waits for one with wait_for_cue (the bridge asks "cue" until the count
+    // moves). What a number means is the brief's.
+    cue { |number|
+        number = number.asInteger;
+        if((number < 1) or: { number > 4 }) { ^this };
+        cueCount = cueCount + 1;
+        lastCue = (number: number, at: SystemClock.seconds);
+        this.changed(\aiCue, number, cueCount);
+        this.prSay(source.value, "Cue " ++ number ++ " for the AI");
+    }
+
+    cueOf {
+        ^this.class.obj([
+            \about, "The players' cues for you: a footswitch (or a tile on the Setup view) numbered 1 to 4. "
+                "count: how many since megalooper started; last: the newest, its number and how long ago. "
+                "What a number means is the brief's: if it does not say, ask. wait_for_cue waits for the next one.",
+            \count, cueCount,
+            \last, lastCue !? { |c| this.class.obj([\number, c[\number],
+                \secondsAgo, (SystemClock.seconds - c[\at]).max(0).round(0.01)]) }
+        ])
     }
 
     // ---- the AI's changes ----------------------------------------------------------

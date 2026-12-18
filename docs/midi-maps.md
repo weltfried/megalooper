@@ -133,6 +133,9 @@ list), each landing on the next bar line.
 **The views:** `gui.view.` and `perform`, `sound`, `fx`, `drums`, `synth`,
 `setup` or `calibrate`.
 
+**The AI's cues:** `ai.cue.1` to `ai.cue.4`, a press each, there while
+**Let AI apps in** is on (docs/ai.md, Cues and moves on the grid).
+
 **The count's lights** (Perform): `count.beatLight`, `count.countInLight`,
 `count.oddBarLight`. These are only sent: bound to a button (a note or a CC),
 they light it with the count, and the button itself drives nothing. They need

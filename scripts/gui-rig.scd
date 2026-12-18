@@ -144,6 +144,14 @@
         ~rigRow.("Connect an app", View().layout_(HLayout(
             if(MegaFiles.isMac) { ~remoteInstallTile } { ~remoteInstallTile.visible_(false) }, ~remoteCopyTile
         ).margins_(0).spacing_(8))),
+        // Cues for the AI (MegaRemote.cue): the footswitches' (ai.cue.1 to 4 in
+        // the MIDI map), here to try a brief without one.
+        ~rigRow.("Cue the AI", View().layout_(HLayout(*(1..4).collect { |n|
+            ~mapTag.(small.(n.asString, { ~remoteCue.(n) },
+                "Cue " ++ n ++ " for the AI: it sees it in its context, and an AI waiting for a cue\n"
+                    "(wait_for_cue) answers it. What each number means is the brief's. On a footswitch:\n"
+                    "map ai.cue." ++ n ++ " (MIDI map, Rig, AI cues).").fixedWidth_(40), ("ai.cue." ++ n).asSymbol)
+        }).margins_(0).spacing_(6))),
         ~guiHint.("Claude Desktop and other MCP apps: they change, you hear it, Revert takes it back. docs/ai.md says how.")
             .toolTip_(tip)
     ).margins_(0).spacing_(8))

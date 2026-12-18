@@ -196,6 +196,37 @@ MeterDecision {
     // bar is the loop's last (its first when `reversed`). Backwards the
     // playhead plays the groups from the top, and counts down to the bar line
     // it reaches last.
+    // Loop seconds from `posSecs` to the next bar line (`unit` \bar) or the
+    // next beat group's head (\group: 7/8 is 2+2+3, so three a bar), playing
+    // forwards: where an AI move asked to land there lands (MegaRemote). The
+    // loop's start is always one (beat one of the cycle). Strictly after the
+    // position (a microbeat of slack, as loopPositionAt's), so a playhead on a
+    // line names the one after. nil without a grid.
+    *edgeIn { |posSecs, result, loopDur, unit = \bar|
+        var beatDur, totalBeats, bars, den, y, edges, at = 0, i = 0, next;
+        if(posSecs.isNil or: { loopDur.isNil } or: { loopDur <= 0 }
+            or: { result.isNil } or: { result[\error].notNil }) { ^nil };
+        beatDur = result[\tau] !? { |t| t * (result[\sub] ? 1) };
+        if(beatDur.isNil or: { beatDur <= 0 } or: { result[\numerator].isNil }) { ^nil };
+        totalBeats = (loopDur / beatDur).round.asInteger.max(1);
+        bars = MeterAnalyzer.barsOf(result);
+        den = result[\denominator] ? 4;
+        y = ((posSecs.clip(0, loopDur) - (result[\downbeatPhase] ? 0)) / beatDur).mod(totalBeats);
+        edges = List.new;
+        while { at < totalBeats } {
+            if(unit == \group) {
+                MeterAnalyzer.beatGrouping(bars.wrapAt(i), den).do { |g| edges.add(at); at = at + g };
+            } {
+                edges.add(at);
+                at = at + bars.wrapAt(i);
+            };
+            i = i + 1;
+        };
+        edges.add(totalBeats);
+        next = edges.detect { |e| e > (y + 1e-6) } ? totalBeats;
+        ^(next - y) * beatDur
+    }
+
     *beatCountAt { |posSecs, result, loopDur, until, reversed = false|
         var out = this.loopPositionAt(posSecs, result, loopDur);
         var beatDur, totalBeats, bars, units, y, x, idx, beat0, acc = 0, heads, e, c, within, start, i;
