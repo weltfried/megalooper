@@ -428,7 +428,12 @@
         barView.visible_(bar);
         if(bar) { ~guiHintShows = \mapBar; ~mapBarRefresh !? { |f| f.value } };
     };
-    ~keyHintText !? { |t| if(t.isClosed.not) { t.string_(~keyHintStringFor.(~guiView)) } };
+    // Perform's legend is the long one and fills its line at 12; the others
+    // have room for 13.
+    ~keyHintText !? { |t| if(t.isClosed.not) {
+        t.font_(~guiMono.(if(~guiView == \perform) { 12 } { 13 }, true));
+        t.string_(~keyHintStringFor.(~guiView))
+    } };
     ~mapButtonPaint !? { |f| f.value };
     ~guiFooterRefresh.();
 };
@@ -712,7 +717,7 @@
             tile.states_([[text, Color.white, ~gt[\rec]]]);
         } {
             tip = ~midiProgram.('looper.sessionRecording') !? { |n| " · PC " ++ n } ? "";
-            tile.states_([["○ Record set" ++ tip, ~gt[\mute], nil]]);
+            tile.states_([["○ Record set" ++ tip, ~gt[\ink], nil]]);
         };
         // The file, cut to the tile from its start (the stamp is the least
         // telling part); in full in the tooltip, with what a set leaves.
