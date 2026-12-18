@@ -743,8 +743,18 @@
                     };
                 };
             };
-            Pen.stringInRect("BAR " ++ c[\bar] ++ "/" ++ c[\barCount], Rect(right, 82, room, 24),
-                ~guiMono.(18, true), ink, QAlignment(\left));
+            // What the big number counts. The bar and the beat in it are the
+            // line above the waveform's ("BAR 2/4 · BEAT 3/7"), so this block
+            // does not say the bar again: it names its own number, the group
+            // (in 4/4, where every group is one beat, the beat). In a count-in
+            // the number is the countdown and the bar is what is left to say.
+            word = case
+                { counting } { "BAR " ++ c[\bar] ++ "/" ++ c[\barCount] }
+                { c[\groups].every { |g| g == 1 } } { "BEAT " ++ c[\group] ++ "/" ++ c[\groups].size }
+                { "GROUP " ++ c[\group] ++ "/" ++ c[\groups].size };
+            f = ~guiMono.(18, true);
+            if(word.bounds(f).width > room) { f = ~guiMono.(14, true) };
+            Pen.stringInRect(word, Rect(right, 82, room, 24), f, ink, QAlignment(\left));
             // The bar's groups as a strip: those played faint, this one full.
             total = c[\groups].sum;
             c[\groups].do { |g, i|
@@ -962,8 +972,9 @@
     ~guiPositionView = UserView().canFocus_(false).minHeight_(60)
         .drawFunc_({ |v| ~statusDrawGrid.(v, false) });
     ~statusCountView = UserView().canFocus_(false).fixedWidth_(330)
-        .toolTip_("The count: the group of the bar the playhead is in (7/8 is 2+2+3), its beats,\n"
-            "the bar. In the last bar before a break ends, a reading lands, the next loop\n"
+        .toolTip_("The count: the group of the bar the playhead is in (7/8 is 2+2+3), its beats\n"
+            "(the squares), the bar's groups (the strip). The bar and beat are the line above\n"
+            "the waveform. In the last bar before a break ends, a reading lands, the next loop\n"
             "records or the cutter comes in, the groups left: 3 2 1.")
         .drawFunc_({ |v| ~statusDrawCount.(v) });
     // In MIDI Map mode the count learns the beat light; the other two lights
