@@ -324,7 +324,7 @@
     var l = ~looper;
     var sa = ~rp.notNil and: { ~rp[\sa] == true } and: { ~megaSA.notNil };
     var columns, loopCol, cutCol, grainCol, fxCol, drumCol, synthCol, right, steppers;
-    var stepper, levels, newLoopTip;
+    var stepper, levels, newLoopTip, row, colScroll;
     ~performColumns = IdentityDictionary.new;
     ~performActions = IdentityDictionary.new;
 
@@ -713,7 +713,7 @@
             "an attack counts, this says how loud the one that counted was.");
     ~performStrengthLabel.setProperty(\wordWrap, false);
 
-    right = ~performRight = View().background_(~gt[\bg]).fixedWidth_(400).layout_(VLayout(
+    right = View().background_(~gt[\bg]).layout_(VLayout(
         ~guiCaption.("ACTIONS · FOOTSWITCH"),
         GridLayout.rows(
             [~performActions[\trigger], ~performActions[\stop]],
@@ -726,16 +726,28 @@
         ~performMacro.(~performThresholdCaption, ~performThresholdBar, ~performThresholdLabel, ~performStrengthLabel),
         nil
     ).margins_([18, 14, 18, 12]).spacing_(10));
+    // It scrolls too (its tiles stay whole at any height; the levels stay in
+    // view), at the width ~performFit gives it.
+    right = ~performRight = ~guiScroll.(right).fixedWidth_(400).minHeight_(120);
 
     // On SA the mixer's strips sit under the layers: levels are played, not
     // set up (Setup has none; the Drums view's two strips follow the model too).
     levels = if(sa) { ~buildSAPerformLevels !? { |f| f.value } };
+    // The layers' columns scroll up and down on their own, above the levels:
+    // the Loop column alone is taller than a laptop's window has room for under
+    // the status band, and the levels, played all the time, sat under it out of
+    // sight. A scroll area's own minimum height is small, so the levels stay in
+    // view at any height and what is cut is a column's tail. The minimum width
+    // is the columns' (a scroll area reports none), so a narrow window still
+    // scrolls the whole window sideways instead of squeezing them.
+    row = View().background_(~gt[\bg]).layout_(HLayout(*(
+        columns.collect { |c, i| [[c, stretch: 1]] ++ (if(i < (columns.size - 1)) { [~guiRule.(true)] } { [] }) }
+            .flatten(1)
+    )).margins_(0).spacing_(0));
+    colScroll = ~guiScroll.(row).minWidth_(row.minSizeHint.width + 16).minHeight_(if(levels.notNil) { 90 } { 0 });
     pane.layout_(HLayout(
         [View().layout_(VLayout(*(
-            [[View().layout_(HLayout(*(
-                columns.collect { |c, i| [[c, stretch: 1]] ++ (if(i < (columns.size - 1)) { [~guiRule.(true)] } { [] }) }
-                    .flatten(1)
-            )).margins_(0).spacing_(0)), stretch: 1]]
+            [[colScroll, stretch: 1]]
             ++ (levels !? { |v| [~guiRule.(), v] } ? [])
         )).margins_(0).spacing_(0)), stretch: 1],
         ~guiRule.(true),
