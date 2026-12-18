@@ -464,6 +464,8 @@
             .margins_(0).spacing_(10),
         View().background_(~gt[\line]).layout_(grid),
         ~guiRule.(),
+        // What is under the rule is for when a reading is wrong, not for playing.
+        ~guiCaption.("TUNING AND CORRECTIONS · for when a reading is wrong", 12),
         // ---- Pitch segmentation, bars by hand, the export ------------------------
         // Writes to PitchAnalyzer's classvars and ~looper.chordMinPerWindow take
         // effect on the NEXT recorded loop: chord segmentation runs at stop-
@@ -508,6 +510,8 @@
         nil
     ).margins_([22, 20, 22, 20]).spacing_(16));
 
+    // Empty, a dark bar did not say what goes in it (as the preset bars' do).
+    ~exportNameField.setProperty(\placeholderText, "File name for the take");
     ~analysisPane = pane;
     ~guiSwapPane.(\analysis, pane);
 
