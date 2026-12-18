@@ -224,7 +224,7 @@
         var pc = if(~effectsHasTargets.(key)) { ~effectsProgram.(key) };
         var sub = ~effectsSwitchWords.(on, if(key == \bias) { ~effectsBiasState.() }, dev.notNil);
         if(tile.isClosed.not) {
-            tile.states_([[label, ~gt[\ink], ~gt[\panel]], [label, ~gt[\onacc], ~gt[\fx]]]);
+            tile.states_([[label, ~gt[\mute], ~gt[\panel]], [label, ~gt[\onacc], ~gt[\fx]]]);
             tile.dot_(moved);
             // As wide as its name needs, a variation's too (the row scrolls).
             ~effectsTileWidth.(tile, label) !? { |w| if(t[\width] != w) { t[\width] = w; tile.fixedWidth_(w) } };
@@ -561,7 +561,7 @@
     var paint = {
         var sel = (~effectsSelected == d.id), on = d.on == true;
         if(tile.isClosed.not) {
-            tile.states_([[d.name, ~gt[\ink], ~gt[\panel]], [d.name, ~gt[\onacc], ~gt[\fx]]]);
+            tile.states_([[d.name, ~gt[\mute], ~gt[\panel]], [d.name, ~gt[\onacc], ~gt[\fx]]]);
             tile.value_(on.binaryValue);
             tile.border_(case { sel } { ~gt[\ink] } { on } { ~gt[\fx] } { ~gt[\line] });
             tile.sub_(~effectsSwitchWords.(on, ~effectsPluginState.(d)) ++ if(sel) { " · editing" } { "" });
