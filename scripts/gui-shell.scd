@@ -210,7 +210,7 @@
         + if(~guiTabMenu.(key)) { 6 } { 0 };
     var dots = (~guiViewDots[key] ? []).size;
     var tail = if(dots > 0) { 10 + (dots * 11) } { 0 };
-    if((compact ? ~guiTabCompact) == true) { (28 + label + tail).ceil } { (44 + n + 10 + label + tail).ceil }
+    if((compact ? ~guiTabCompact) == true) { (28 + label + tail).ceil } { (40 + n + 10 + label + tail).ceil }
 };
 ~guiTab = { |key|
     var tab = UserView().canFocus_(false).fixedWidth_(~guiTabWidth.(key))
@@ -221,7 +221,7 @@
             var current = (~guiViewTab[~guiView] ? ~guiView) == key;
             var ink = if(current) { ~gt[\bg] } { ~gt[\ink] };
             var compact = ~guiTabCompact == true;
-            var x = if(compact) { 14 } { 22 }, nfont = ~guiMono.(11), font = ~guiTabFont.(current);
+            var x = if(compact) { 14 } { 20 }, nfont = ~guiMono.(11), font = ~guiTabFont.(current);
             var label = ~guiTabLabel.(key);
             var num = ~guiViewNumbers[key].asString;
             var active;
@@ -646,13 +646,13 @@
     // MIDI's lamp ("SA ●" alone read as nothing). The buffer sits by the rig
     // because the two came apart: a rig of yours at 64, megalooper's at the
     // device's own 512 (2026-10-28).
-    rigView = View().fixedWidth_(104)
+    rigView = View().fixedWidth_(116)
         .toolTip_("The rig in use, the buffer it runs at (" ++ ~audioBufferRunningLabel.(~audioBuffer)
             ++ "), and MIDI arriving from it: the lamp lights at each message")
         .layout_(VLayout(
-            HLayout(nil, ~guiMonoText.("RIG " ++ rig, 11, ~gt[\mute]), nil).margins_(0),
-            HLayout(nil, ~guiMonoText.(~audioBufferRunningShort.(~audioBuffer), 11, ~gt[\mute]),
-                ~guiMonoText.("MIDI", 11, ~gt[\mute]), ~guiMidiLamp, nil).margins_(0).spacing_(6)
+            HLayout(nil, ~guiMonoText.("RIG " ++ rig, 12, ~gt[\mute]), nil).margins_(0),
+            HLayout(nil, ~guiMonoText.(~audioBufferRunningShort.(~audioBuffer), 12, ~gt[\mute]),
+                ~guiMonoText.("MIDI", 12, ~gt[\mute]), ~guiMidiLamp, nil).margins_(0).spacing_(6)
         ).margins_([0, 8, 0, 8]).spacing_(2));
     rigRule = rule.();
     bar = View().background_(~gt[\bg]).fixedHeight_(52).layout_(HLayout(*([
@@ -674,7 +674,7 @@
     // must give for each to stay (a rule is 1 px).
     ~guiTopBarShed = [
         [wordmarkText, wordmarkText, 124],
-        [rigView, rigRule, 105]
+        [rigView, rigRule, 117]
     ];
     // (The CPU tile stays with the tabs: it is what a player watches.)
     ~guiTopBarFull = bar.minSizeHint.width;
