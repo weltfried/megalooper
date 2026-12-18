@@ -1036,6 +1036,7 @@
     ~guiPositionStrip = UserView().canFocus_(false).fixedHeight_(18 + (2 * ~statusGridInset))
         .drawFunc_({ |v| ~statusDrawGrid.(v, true) });
     ~guiOnsetLampStrip = UserView().canFocus_(false).fixedSize_(Size(16, 16))
+        .toolTip_("The onset lamp: flashes on every onset the detector hears. The level beside it is the input's.")
         .drawFunc_({ |v| ~statusDrawLamp.(v) });
     ~guiLevelStrip = UserView().canFocus_(false).fixedHeight_(10)
         .drawFunc_({ |v| ~statusDrawMeter.(v, false) });
