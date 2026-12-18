@@ -59,6 +59,16 @@
     if(sa == true) { [\perform, \sound, \fx, \drums, \synth, \setup, \calibrate] } { [\perform, \sound, \setup, \calibrate] }
 };
 ~guiViewOrder = ~guiViewOrderFor.(false);
+// The key legend at the left of the footer, for the view showing: Perform has
+// every key under the player's feet; Sound adds the two parts it edits; the
+// other views keep to the three a player reaches for while editing. The keys
+// all work on every view: this is only what the line recommends.
+~keyHintStringFor = { |view|
+    case
+    { view == \sound } { "R trigger  S stop  U undo  ·  B cutter  G grains" }
+    { view == \perform or: { view.isNil } } { ~keyHintString }
+    { "R trigger  S stop  U undo  ·  1 Perform has the rest" }
+};
 // The footer's resting line, on every view: the tabs' keys as the rig has
 // them (1 2 5 without SA; 1–5 7 with: the Synth's 7 came after Calibrate's
 // 6), Calibrate's, which has no tab, and the theme's. Runs of three or more
@@ -74,6 +84,11 @@
 };
 ~guiViewLabels = (perform: "Perform", sound: "Sound", fx: "FX", drums: "Drums", synth: "Synth", setup: "Setup",
     calibrate: "Calibrate");
+// The rig's name for the top bar: megalooper's own rig (saSystem, an
+// identifier) says what it is; a rig of the player's shows its own name.
+~guiRigLabel = { |profile|
+    if(profile == \saSystem) { "STANDALONE" } { (profile ? "—").asString.toUpper }
+};
 // Fixed whatever the rig, so a key and a program change mean the same view
 // everywhere: 3 and 4 are simply not there without SA.
 ~guiViewNumbers = (perform: 1, sound: 2, fx: 3, drums: 4, setup: 5, calibrate: 6, synth: 7);
@@ -250,7 +265,29 @@
 
 // Paint the tabs: which view is showing, and which parts are running.
 ~guiRefreshTabs = {
-    ~guiTabButtons.do { |t| if(t.isClosed.not) { t.refresh } };
+    ~guiTabButtons.keysValuesDo { |k, t|
+        var tip;
+        if(t.isClosed.not) {
+            tip = ~guiTabTip.(k);
+            if(tip != t.toolTip) { t.toolTip_(tip) };
+            t.refresh
+        };
+    };
+};
+// A tab's tooltip: its name and key, and what each small square after the name
+// says (filled: running, hollow: off).
+~guiTabNames = (cutter: "Cutter", grains: "Grains", effects: "Effects", drums: "Drums", synth: "Synth");
+~guiTabTip = { |key|
+    var dots = ~guiViewDots[key] ? [];
+    var on = ~guiTabActive.(key);
+    var tip = ~guiViewLabels[key] ++ " · key " ++ ~guiViewNumbers[key];
+    if(key == \setup) { tip = tip ++ "\nA menu: Rig, Analysis, or MIDI & AI. Key 5 again: the next of them." };
+    if(dots.notEmpty) {
+        tip = tip ++ "\nThe square" ++ (if(dots.size > 1) { "s: " } { ": " })
+            ++ dots.collect { |d, i| (~guiTabNames[d[0]] ? d[0].asString) ++ (if(on[i]) { " on" } { " off" }) }.join(", ")
+            ++ "\nFilled: running · hollow: off";
+    };
+    tip
 };
 // The parts' state, as the dots show it: for the checks, which can't see a
 // paint.
@@ -274,6 +311,7 @@
         ~statusStrip !? { |b| if(b.isClosed.not) { b.visible_(key != \perform) } };
         ~guiRefreshTabs.();
         ~statusRepaintGrids !? { |f| f.value };
+        ~guiHintRowRefresh !? { |f| f.value };
         ~guiFooterRefresh.();
         // The MIDI monitor and the analysis readout repaint only while seen;
         // now seen, they catch up at once.
@@ -390,7 +428,7 @@
         barView.visible_(bar);
         if(bar) { ~guiHintShows = \mapBar; ~mapBarRefresh !? { |f| f.value } };
     };
-    ~keyHintText !? { |t| if(t.isClosed.not) { t.string_(~keyHintString) } };
+    ~keyHintText !? { |t| if(t.isClosed.not) { t.string_(~keyHintStringFor.(~guiView)) } };
     ~mapButtonPaint !? { |f| f.value };
     ~guiFooterRefresh.();
 };
@@ -546,7 +584,7 @@
     var theme = LooperTile().states_([["◐", ~gt[\mute], nil]]).font_(~guiMono.(16, true))
         .fixedSize_(Size(52, 52)).toolTip_("Theme: dark or light, for the stage's light · T")
         .action_({ { ~guiThemeToggle.() }.defer(0) });
-    var rig = (~routingProfile ? "—").asString.toUpper;
+    var rig = ~guiRigLabel.(~routingProfile);
     // The help lines' switch, beside the theme's.
     var help = ~guiHelpTile = LooperTile().cycles_(false).font_(~guiMono.(16, true)).subFont_(~guiMono.(10, false))
         .pad_(2).fixedSize_(Size(52, 52)).toolTip_("Help lines: the sentences that explain a page, shown or hidden · H")
