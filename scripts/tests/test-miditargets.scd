@@ -404,7 +404,7 @@ protect {
         [heard.(l, { act.('looper.bbcutMode', [\position, 0]) }), { act.('looper.bbcutMode', [\next]); l.bbcutMode }.value,
             targets['looper.bbcutMode'][\get].value], [[[\bbcutMode, \mix]], \insert, 1]);
     // On by default (2026-11-07), so the flip turns it off.
-    ~tEq.("Overdub detect flips through the model's setter, and goes where it is told",
+    ~tEq.("Listen to overdubs flips through the model's setter, and goes where it is told",
         [heard.(l, { act.('looper.analyzeOverdubs', [\flip]) }), l.analyzeOverdubs,
             heard.(l, { act.('looper.analyzeOverdubs', [\set, true]) }), l.analyzeOverdubs],
         [[[\analyzeOverdubs, false]], false, [[\analyzeOverdubs, true]], true]);
@@ -434,7 +434,7 @@ protect {
     act.('looper.analysisMonitor', [\set, true]);
     act.('looper.detectMeterFromOverdub', [\fire]);
     act.('looper.revertReading', [\fire]);
-    ~tEq.("the monitor starts and stops as its button does; Detect now forces; Revert reverts",
+    ~tEq.("the monitor starts and stops as its button does; Use overdub forces; Revert reverts",
         [rec.asArray, v], [[\start, \stop, \start, [\detect, true], \revert], true]);
     ~looper = l;
 

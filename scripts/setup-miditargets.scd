@@ -323,9 +323,9 @@
         var modes = [\mix, \insert, \gate];
         add.('looper.revertReading', "Revert", "Perform", \trigger, (group: "Reading",
             fire: { ~looper !? { |l| l.revertReading } }, available: looper));
-        // The Analysis tab's Detect now: past the already-has-a-meter gate,
+        // The band's Use overdub: past the already-has-a-meter gate,
         // not past the quality guards.
-        add.('looper.detectMeterFromOverdub', "Detect now", "Analysis", \trigger, (group: "Overdub detection",
+        add.('looper.detectMeterFromOverdub', "Use overdub", "Analysis", \trigger, (group: "Overdub detection",
             fire: { ~looper !? { |l| l.detectMeterFromOverdub(true) } }, available: looper));
         add.('looper.rerollOnsetNotes', "Re-roll", "Analysis", \trigger, (group: "Onset notes",
             fire: { ~looper !? { |l| l.rerollOnsetNotes } }, available: looper));
@@ -342,7 +342,7 @@
             get: { ~looper !? { |l| l.analysisMonitorOn } },
             set: { |on| ~looper !? { |l| if(on == true) { l.startAnalysisMonitor } { l.stopAnalysisMonitor } } },
             available: looper));
-        add.('looper.analyzeOverdubs', "Overdub detect", "Analysis", \toggle, (group: "Overdub detection",
+        add.('looper.analyzeOverdubs', "Listen to overdubs", "Analysis", \toggle, (group: "Overdub detection",
             flip: { ~looper !? { |l| l.analyzeOverdubs = (l.analyzeOverdubs == true).not } },
             get: { ~looper !? { |l| l.analyzeOverdubs } },
             set: { |on| ~looper !? { |l| l.analyzeOverdubs = (on == true) } },

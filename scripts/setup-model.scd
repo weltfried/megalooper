@@ -201,7 +201,7 @@
 // ---- The fallback meter's switch ---------------------------------------------
 // Whether a take that fits no pulse grid is kept as whole bars of the fallback
 // meter (MeterAnalyzer.fallbackOn), or has no meter: the loop plays at its
-// length, the drums wait, and the Overdub meter (on by default) finds one from
+// length, the drums wait, and Listen to overdubs (on by default) finds one from
 // an overdub. On Setup's Rig page (gui-rig.scd), kept in settings.json beside
 // the theme; off unless switched on (2026-11-07).
 //   ~fallbackApply.()    the switch as settings.json says (boot.scd, once the

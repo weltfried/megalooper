@@ -56,7 +56,7 @@
     l !? {
         parts.put(\looper, (model: l,
             skip: #[\liveOnset, \dissolvePos, \analysisMonitor, \sessionRecording, \sessionChannel, \reading,
-                \readingIndex, \speed, \breakEndsAt, \overdubDetected, \bbcutState, \onsetNotePattern,
+                \readingIndex, \speed, \breakEndsAt, \overdubDetected, \overdubOnsetsAdded, \bbcutState, \onsetNotePattern,
                 // The slices are rebuilt after a take, as the onset notes are.
                 \slices,
                 // A take's result is the session log's (a take line), and the

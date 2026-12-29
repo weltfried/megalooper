@@ -24,6 +24,7 @@ var files = [
     "test-megafiles.scd",
     "test-synthdefs.scd",
     "test-onset-notes.scd",
+    "test-overdub-notes.scd",
     "test-grains-follow.scd",
     "test-grain-clock.scd",
     "test-dissolve.scd",

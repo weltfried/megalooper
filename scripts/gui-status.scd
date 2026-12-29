@@ -14,7 +14,7 @@
 // still being assembled, without a single ordering rule.
 //
 // The status is READ-ONLY on purpose (but for Revert, which is part of what
-// the reading chip says, and the overdub meter's switch and Detect now beside
+// the reading chip says, and the switch Listen to overdubs and Use overdub beside
 // it, which make a reading of their own; and Autostart's switch and start
 // level, which are about this input). It shows what the model REPORTS, never what the
 // keypress asked for: every piece is driven from a `this.changed(...)`
@@ -172,8 +172,8 @@
         // until an overdub finds one.
         t[\hint] = if(r[\error] == \noFit) {
             "No beat found: the loop plays at its length, the drums wait. "
-                ++ (if((l !? { |x| x.analyzeOverdubs }) == true) { "Overdub a rhythm and its meter is found." }
-                    { "Overdub meter on, then overdub a rhythm, finds one." })
+                ++ (if((l !? { |x| x.analyzeOverdubs }) == true) { "Overdub a rhythm and its meter is found; a few notes play as onset notes." }
+                    { "Listen to overdubs on, then overdub a rhythm, finds one." })
         } { "No meter: " ++ r[\error] ++ ". The cutter needs one: record again." };
         t[\line] = "no meter";
     }
@@ -269,7 +269,7 @@
     ~performPaintReading !? { |f| f.value };
 };
 
-// The take line's Overdub meter switch, from the model.
+// The take line's Listen to overdubs switch, from the model.
 ~statusPaintDubMeter = {
     ~statusDubMeterButton !? { |b|
         if(b.isClosed.not) {
@@ -904,24 +904,26 @@
         .border_(~gt[\line]).font_(~guiSans.(13)).fixedSize_(Size(92, 28)).pad_(6)
         .action_({ ~controlDo.('looper.revertReading', \press, nil, \gui) }),
         'looper.revertReading', "Back to what the analyser heard, on the next loop boundary.");
-    // Overdub meter detection, beside Revert because what it changes is the
+    // Listening to overdubs, beside Revert because what it changes is the
     // reading this line shows; here alone, on every view, and the footer says
     // what a detection found (gui-wiring.scd). Written to the model and
     // painted back (~statusPaintDubMeter).
     ~statusDubMeterButton = ~mapTag.(LooperTile().cycles_(false)
-        .states_([["○ Overdub meter", ~gt[\ink], nil], ["● Overdub meter", ~gt[\onacc], ~gt[\ink]]])
-        .border_(~gt[\line]).font_(~guiSans.(13)).fixedSize_(Size(140, 28)).pad_(6)
+        .states_([["○ Listen to overdubs", ~gt[\ink], nil], ["● Listen to overdubs", ~gt[\onacc], ~gt[\ink]]])
+        .border_(~gt[\line]).font_(~guiSans.(13)).fixedSize_(Size(164, 28)).pad_(6)
         .action_({ ~controlDo.('looper.analyzeOverdubs', \press, nil, \gui) }),
         'looper.analyzeOverdubs',
-        "Derive the meter from a rhythmic overdub when the first take had no beat. It runs\n"
-            "when an overdub ends, only while the loop has no meter yet, so it cannot change\n"
-            "the tempo under you. It listens to overdubs only while it is on.");
-    ~statusDetectNowButton = ~mapTag.(LooperTile().states_([["Detect now", ~gt[\ink], nil]]).cycles_(false)
+        "Hear the notes of an overdub over a take that had no beat. As the overdub ends its\n"
+            "onsets join the onset notes, and if a meter fits them the loop gets it. Only while\n"
+            "the loop has no meter yet, so it cannot change the tempo under you. An overdub is\n"
+            "heard only while this is on: switch it on before you play.");
+    ~statusDetectNowButton = ~mapTag.(LooperTile().states_([["Use overdub", ~gt[\ink], nil]]).cycles_(false)
         .border_(~gt[\line]).font_(~guiSans.(13)).fixedSize_(Size(96, 28)).pad_(6)
         .action_({ ~controlDo.('looper.detectMeterFromOverdub', \press, nil, \gui) }),
         'looper.detectMeterFromOverdub',
-        "Read the meter from the last overdub now, even if the loop already has one.\n"
-            "The footer says so when it finds none.");
+        "Use the last overdub's notes now, even if the loop already has a meter: its onsets\n"
+            "join the onset notes, and if a meter fits them it becomes the loop's. The footer\n"
+            "says what came of it. Pressed twice, it adds nothing twice.");
     ~statusPaintDubMeter.();
     ~guiLevelView = UserView().canFocus_(false).fixedHeight_(18)
         .toolTip_("The input's level, -60 to 0 dB. With Autostart on, the line across it is the start\n"

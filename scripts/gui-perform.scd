@@ -19,7 +19,7 @@
 // opens the view where the rest of that layer is. The Drums column also says
 // what a new loop does to them (New loop: Play or Off). The onset notes' switch and
 // Chance are under the Drums on SA, and a column of their own elsewhere; the
-// overdub meter's switch is in the band's take line (gui-status.scd).
+// Listen to overdubs switch is in the band's take line (gui-status.scd).
 //
 // Right, the ACTIONS, each a tile with the key and the footswitch that fire
 // it, and a second line saying what it will do now; a tile is lit only while

@@ -261,7 +261,7 @@
         t.string_("Onset threshold · set on Perform, under the Arc"
             ++ (~midiWords.('looper.onsetThreshold') !? { |w| " · " ++ w.split($,).first } ? "")) });
 
-    // Overdub meter detection (its switch and Detect now) is the status
+    // Listening to overdubs (its switch and Use overdub) is the status
     // band's, on every view: gui-status.scd.
 
     // ---- Onset notes ----------------------------------------------------------------

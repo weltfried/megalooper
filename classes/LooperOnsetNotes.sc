@@ -49,6 +49,10 @@ LooperOnsetNotes {
     // with it, so a pattern that keeps its original period tiles across the
     // longer loop exactly as the audio does.
     var onsetNotePattern, <onsetNotePatternDur;
+    // The strength the ratios are against, as the detector reported it, so an
+    // overdub's hits (addHits) are weighed against the take's; nil for a
+    // pattern assembled from outside.
+    var onsetNotePeak;
     // Probability that any one onset is actually sent, 0..1. Thins the drum part
     // without touching the pattern: at 0.5 about half the hits play, at 0 none,
     // at 1 all of them, and the analysed pattern itself is never edited — so
@@ -91,11 +95,13 @@ LooperOnsetNotes {
     // The part of a take, for undo: the pattern and its dice belong to the
     // audio they were analysed from. The chance is not here: it is a live
     // control, like the velocity range, not a property of the take.
-    takeState { ^(onsetNotePattern: onsetNotePattern, onsetNotePatternDur: onsetNotePatternDur, onsetNoteRolls: onsetNoteRolls) }
+    takeState { ^(onsetNotePattern: onsetNotePattern, onsetNotePatternDur: onsetNotePatternDur, onsetNoteRolls: onsetNoteRolls,
+        onsetNotePeak: onsetNotePeak) }
     restoreTake { |st|
         onsetNotePattern = st[\onsetNotePattern];
         onsetNotePatternDur = st[\onsetNotePatternDur];
         onsetNoteRolls = st[\onsetNoteRolls];
+        onsetNotePeak = st[\onsetNotePeak];
     }
 
     // The onsets MeterAnalyzer fits its grid to are also, straightforwardly, a
@@ -118,6 +124,7 @@ LooperOnsetNotes {
         onsetNotePattern = nil;
         onsetNotePatternDur = nil;
         onsetNoteRolls = nil;
+        onsetNotePeak = nil;
         this.stop;
         looper.changed(\onsetNotePattern, 0);
     }
@@ -132,6 +139,7 @@ LooperOnsetNotes {
         onsetNotePattern = nil;
         onsetNotePatternDur = nil;
         onsetNoteRolls = nil;
+        onsetNotePeak = nil;
         if(pairs.isNil or: { patternDur.isNil } or: { patternDur <= 0 }) {
             looper.changed(\onsetNotePattern, 0);
             ^this
@@ -148,10 +156,53 @@ LooperOnsetNotes {
             .collect { |p| [p[0], (p[1] / peak).clip(0, 1)] }
             .sort { |a, b| a[0] < b[0] };
         onsetNotePatternDur = patternDur;
+        onsetNotePeak = peak;
         // A new take is a new roll: the draws belong to this pattern and mean
         // nothing against the previous one, which had a different length.
         onsetNoteRolls = Array.fill(onsetNotePattern.size) { 1.0.rand };
         looper.changed(\onsetNotePattern, onsetNotePattern.size);
+    }
+
+    // Add an overdub's hits ([time, strength] pairs, as buildPattern's) to the
+    // pattern of a loop `dur` seconds long; answers how many were new. A hit
+    // within `window` s of one that is there is that one, so adding the same
+    // overdub twice adds nothing, and what was there keeps its place and its
+    // draw. A pattern shorter than the loop (multiplied since) is written out
+    // over the whole of it first, as it was playing.
+    addHits { |pairs, dur, window = 0.03|
+        var fresh, all, peak, reps, was = onsetNotePatternDur, apart, count = 0;
+        if(pairs.isNil or: { dur.isNil } or: { dur <= 0 }) { ^0 };
+        fresh = pairs.asArray.select { |p| p[0] >= 0 and: { p[0] < dur } and: { p[1] > 0 } };
+        if(fresh.isEmpty) { ^0 };
+        if(onsetNotePattern.isNil or: { onsetNotePattern.isEmpty } or: { was.isNil } or: { was <= 0 }) {
+            this.buildPattern(fresh, dur);
+            ^this.count
+        };
+        peak = onsetNotePeak ?? { fresh.collect { |p| p[1] }.maxItem };
+        reps = (dur / was).round.asInteger.max(1);
+        all = List.new;
+        reps.do { |r|
+            onsetNotePattern.do { |p, i|
+                all.add([p[0] + (r * was), p[1] * peak, (onsetNoteRolls !? { |d| d[i] }) ? 0]) };
+        };
+        // Round the loop's end too: its last moment is beside its first.
+        apart = { |a, b| var d = (a - b).abs; d.min(dur - d) };
+        fresh.do { |p|
+            if(all.every { |q| apart.(p[0], q[0]) >= window }) {
+                all.add([p[0], p[1], 1.0.rand]);
+                count = count + 1;
+            };
+        };
+        if(count == 0) { ^0 };
+        all = all.asArray.select { |p| p[0] < dur }.sort { |a, b| a[0] < b[0] };
+        peak = all.collect { |p| p[1] }.maxItem;
+        // New Arrays: an undo snapshot holds the old ones.
+        onsetNotePattern = all.collect { |p| [p[0], (p[1] / peak).clip(0, 1)] };
+        onsetNoteRolls = all.collect { |p| p[2] };
+        onsetNotePatternDur = dur;
+        onsetNotePeak = peak;
+        looper.changed(\onsetNotePattern, onsetNotePattern.size);
+        ^count
     }
 
     // Beat Shift (Looper.prBeatShiftLands): every hit `secs` later round the

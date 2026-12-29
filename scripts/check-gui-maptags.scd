@@ -296,7 +296,7 @@ Routine {
     });
 
     // On Perform since 2026-10-28, for quick access: the overdub meter's switch
-    // and Detect now in the band's take line (and since 2026-11-01 only
+    // and Use overdub in the band's take line (and since 2026-11-01 only
     // there), the onset notes' switch and Chance under the Drums. Each writes
     // the model and is painted back, the onset notes' here and on Setup ›
     // Analysis, and the Drums column grew no taller than Loop's.
@@ -311,16 +311,16 @@ Routine {
         // Pressed at the value it shows: only the model's repaint can light it.
         ~statusDubMeterButton.valueAction_(0);
         tick.();
-        ok.("the band's Overdub meter switches it on",
+        ok.("the band's Listen to overdubs switches it on",
             [l.analyzeOverdubs, ~statusDubMeterButton.value] == [true, 1],
             [l.analyzeOverdubs, ~statusDubMeterButton.value].asString);
         l.analyzeOverdubs = false;
         tick.();
         ok.("...and the model, off, paints it off", ~statusDubMeterButton.value == 0);
-        ok.("Setup › Analysis has no second switch nor Detect now: the band's are on every view",
+        ok.("Setup › Analysis has no second switch nor Use overdub: the band's are on every view",
             ~overdubDetectButton.isNil and: { ~mapTags.select { |tg| tg[0].isClosed.not
                 and: { #['looper.analyzeOverdubs', 'looper.detectMeterFromOverdub'].includes(tg[1]) } }.size == 2 });
-        ok.("Detect now sits beside Revert", ~statusDetectNowButton.parent === ~revertReadingButton.parent);
+        ok.("Use overdub sits beside Revert", ~statusDetectNowButton.parent === ~revertReadingButton.parent);
         ~statusDetectNowButton.valueAction_(0);
         tick.();
         ok.("...and with no loop it is refused out loud", (~guiToast !? { |t| t[\msg] } ? "").contains("no loop recorded"),
@@ -629,7 +629,7 @@ Routine {
         var hub = [\abletonSyncMs, \analysisChannel, \analysisMonitor, \analyzeOverdubs, \bbcut, \bbcutMode,
             \bbcutState, \bbcutVoices, \break, \breakLoops, \declickMs, \dissolveLoops, \dissolving, \feedback,
             \granular, \granularEnv, \granularFollowChords, \granularMorph, \halfTime, \inChannelCount,
-            \intensity, \latencyMs, \nextRecState, \onsetThreshold, \overdubDetected, \reading, \readingIndex,
+            \intensity, \latencyMs, \nextRecState, \onsetThreshold, \overdubDetected, \overdubOnsetsAdded, \reading, \readingIndex,
             \refused, \reverse, \reverseArmed, \sessionRecording, \state, \tapGain, \tapStarved, \transportMode,
             \result, \chord, \onsetNotes, \onsetNote, \onsetNoteChannel, \onsetNoteVelLo, \onsetNoteVelHi,
             \onsetNoteDynRange, \onsetNoteGateMs, \onsetNoteOffsetMs, \onsetNoteChance, \onsetNotePattern]

@@ -691,7 +691,7 @@ Sound, FX, Drums, Synth and Setup) plus Calibrate, and a footer.
   Break hatch while a break is open) with what R does next; the **take** —
   signature, BPM, bars, key, and the reading chip (`or 7/4 @ 206.4?` on a close
   call, `→ 7/4 @ 206.4 BPM · 2 bars · lands in 1 loop` while a reading is
-  armed) with **Overdub meter**, **Detect now** and **Revert** beside it;
+  armed) with **Listen to overdubs**, **Use overdub** and **Revert** beside it;
   the **input** — the level in dB and the **onset lamp**; under the state
   block the **count**, the beat group the loop is in, big, with the count-in
   before an event; and beside it the **bar grid**, a cell per beat with the
@@ -850,7 +850,7 @@ The controls, by view:
 The top of Perform (`scripts/gui-status.scd` builds and paints it) answers
 "what is it doing right now" at a glance, and its strip keeps the answer on
 every other view. It is **read-only** but for the take line's three tiles
-(Overdub meter, Detect now and Revert) and Autostart's switch and start level,
+(Listen to overdubs, Use overdub and Revert) and Autostart's switch and start level,
 and it is painted from model notifications, so nothing here can be clicked
 into a state you didn't intend.
 
@@ -1070,7 +1070,7 @@ detector shares.
 For loops that open atmospheric. Take one has no attacks, so no meter is found
 and the drums never start — correct, there is no beat to follow. Overdub a
 rhythmic pattern and the meter is derived from *that* instead, then the drums
-start. **Overdub meter**, in the take line of the status band, is on from the
+start. **Listen to overdubs**, in the take line of the status band, is on from the
 start; with the [fallback meter](#the-fallback-meter) off, as it starts, this
 is how a take with no beat found gets its meter.
 
@@ -1079,11 +1079,18 @@ is how a take with no beat found gets its meter.
   would re-tempo the drums mid-performance.
 - It hears an overdub **only while the switch is on**: switch it on before
   you play the rhythm.
-- **Detect now**, beside it, forces a re-analysis of the last overdub's onsets
-  past that gate. The quality guards below still apply; when they find no
-  beat, the footer says why (`Refused: no beat in the last overdub: 5 onsets,
-  8 needed`), and when it finds one, what it found (`Meter from the overdub:
-  7/8 @ 103.2 BPM · 4 bars · 22 onsets`).
+- **The overdub's notes become [onset notes](#onset-notes)**, whether or not a
+  meter fits them. Over a sound with no beat, even one or two free notes then
+  play the onset kit where you played them, every pass. Each overdub adds to
+  what is there, and Undo takes an overdub's notes out with its sound. The
+  loop still has no meter then, so the steps go on waiting. (Switch **Onset
+  notes** on to hear them.)
+- **Use overdub**, beside it, does both with the last overdub now, past that
+  gate: for adding notes to a loop that has a meter. If a meter fits them, it
+  replaces the loop's; the quality guards below still apply. The footer says
+  what came of it: `Meter from the overdub: 7/8 @ 103.2 BPM · 4 bars ·
+  22 onsets`, or `No beat in the overdub: 5 onsets added to the onset notes`.
+  Pressed again, it adds nothing twice.
 - Onsets arrive already in **loop coordinates**: the engine publishes its read
   position on a control bus and the analyser latches it at each onset, so
   several loop passes fold onto one grid with no clock arithmetic — and playing
@@ -1166,8 +1173,8 @@ is the more useful of the two for a looper:
   the server, so each hit sounds as its own audio is heard.
 
 The pattern comes from the same onsets the meter was fitted to. For a loop whose
-**first take had no attacks at all**, it comes instead from the overdub that gave
-it its meter — so turning on [Overdub meter detection](#overdub-meter-detection)
+**first take had no attacks at all**, it comes from the overdubs you play over it,
+with or without a meter — so [Overdub meter detection](#overdub-meter-detection)
 also gets an atmospheric loop a drum part.
 
 ### Controls
@@ -2049,7 +2056,7 @@ meter](#the-fallback-meter) is on. Fewer than two onsets give no reading at all.
 What a take gets when nothing fits, on Setup's Rig page. **Off** (as it
 starts): the take has no meter. The loop plays at the length you recorded,
 with no tempo; the drums and the cutter wait, the status band says
-`TAKE · NO METER`, and an overdub finds the meter (**Overdub meter**, on from
+`TAKE · NO METER`, and an overdub finds the meter (**Listen to overdubs**, on from
 the start: [Overdub meter detection](#overdub-meter-detection)), or **Bars by
 hand** gives it. **On**: the take is *length-anchored*, kept as whole bars of
 the meter beside the switch (7/8 to start), as many as put the tempo nearest

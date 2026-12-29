@@ -58,7 +58,7 @@
 ~rigFallbackSection = {
     var tip = "A take whose hits fit no pulse grid. On: it is kept as whole bars of this meter, the tempo\n"
         "from the loop's length, and the drums play to it. Off: it has no meter. The loop plays at its\n"
-        "length, the drums wait, and the Overdub meter (in the take line) finds one from an overdub.";
+        "length, the drums wait, and an overdub gives it one (Listen to overdubs, in the take line).";
     var view;
     ~rigFallbackSeg = ~guiSwitch.([["Off", false], ["On", true]], (
         action: { |i| ~fallbackSet !? { |f| f.value(i == 1) } }));

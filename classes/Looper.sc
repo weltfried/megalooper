@@ -103,8 +103,10 @@ Looper {
     var <overdubMinOnsets = 8;
     var <overdubMinDensity = 0.5;
     // [loopPhase, strength] per onset, in LOOP coordinates. Kept after the
-    // overdub ends so "Detect now" can re-run on the same material.
-    var overdubOnsets, overdubSynth, overdubResp;
+    // overdub ends so "Use overdub" can re-run on the same material, and gone
+    // with the loop; an undo brings back the overdub's before it. overdubSecs:
+    // how long the loop was then (a multiply since repeats them).
+    var overdubOnsets, overdubSecs, overdubSynth, overdubResp;
     // The engine publishes its read position here so the overdub analyser can
     // latch it at each onset — loop coordinates with no clock arithmetic.
     // Readable because Megalooper SA's drums probe it to measure how far the
@@ -506,6 +508,8 @@ Looper {
             readingIndex: [\state, [\index], "which reading of the take is in force (0: the analyser's)"],
             chord: [\event, [\segment], "the chord the loop plays now (a segment Event)"],
             overdubDetected: [\event, [\result], "a meter read from an overdub"],
+            overdubOnsetsAdded: [\event, [\count, \heard],
+                "an overdub with no meter: how many of its onsets the onset notes gained, of those heard"],
             loopKey: [\state, [\key], "the loop's key as heard (LoopKey.keyOf: root, pcs, name, cents...), nil for none"],
             tapStarved: [\state, [\gap], "the take was heard this many dB under the input on the tap, or nil"],
             tapGain: [\state, [\gain], "the automatic level in front of the onset detector, linear"],
@@ -515,7 +519,7 @@ Looper {
             autostartWaiting: [\state, [\waiting], "no loop, and Autostart waits for the first note"],
             startLevelDb: [\state, [\db], "the level a first note rises through to start a take, dBFS"],
             liveOnset: [\event, [\time, \strength], "the monitor heard an onset (SystemClock seconds, 0..1)"],
-            analyzeOverdubs: [\state, [\on], "overdubs are read for a meter while the loop has none"],
+            analyzeOverdubs: [\state, [\on], "overdubs are listened to: while the loop has no meter, for one and for onset notes"],
             trainingExport: [\event, [\base], "a labelled loop written: the path its files share"],
             // ---- the rig
             inChannelCount: [\state, [\count], "1 or 2 input channels"],
@@ -674,6 +678,7 @@ Looper {
         // A reading armed for the loop being replaced has nothing to land on.
         this.prCancelReading;
         this.snapshotForUndo(false);
+        this.prForgetOverdub;
         onsets.clear;
         pitchSamples.clear;
         takeLevels = nil;
@@ -1292,6 +1297,7 @@ Looper {
     startOverdubAnalysis {
         if(overdubSynth.notNil) { ^this };
         overdubOnsets.clear;
+        overdubSecs = loopFrames / server.sampleRate;
         overdubResp = OSCdef(\looperOverdubOnset, { |msg|
             if(state == \overdubbing) { overdubOnsets.add([msg[3], msg[4]]) };
         }, '/looperOverdubOnset');
@@ -1309,6 +1315,12 @@ Looper {
         overdubSynth = nil;
         overdubResp !? { |r| r.free };
         overdubResp = nil;
+    }
+
+    // The last overdub belongs to a loop that is gone.
+    prForgetOverdub {
+        overdubOnsets !? { |o| o.clear };
+        overdubSecs = nil;
     }
 
     // Fold every collected onset into ONE loop pass and merge near-duplicates.
@@ -1339,10 +1351,12 @@ Looper {
     }
 
     // Derive the meter from the overdub's onsets against the EXISTING loop
-    // length. force = true is the "Detect now" button: it bypasses the
-    // already-has-a-meter gate but not the quality guards. A press that finds
-    // nothing is refused out loud (the footer), since Perform has no line of
-    // its own to say so; the run at an overdub's end stays quiet.
+    // length. force = true is the "Use overdub" button: it bypasses the
+    // already-has-a-meter gate but not the quality guards. Whether or not they
+    // find a meter, the overdub's onsets join the onset notes: over a sound
+    // with no beat, a few free notes are a part of their own (2026-12-29). A
+    // press that heard nothing is refused out loud (the footer), since Perform
+    // has no line of its own to say so; the run at an overdub's end stays quiet.
     detectMeterFromOverdub { |force = false|
         var loopSecs = loopFrames / server.sampleRate;
         var folded, times, strengths, first, result, n;
@@ -1361,14 +1375,12 @@ Looper {
         if(folded.size < overdubMinOnsets) {
             ("Overdub detect: " ++ folded.size ++ " onsets, need "
                 ++ overdubMinOnsets ++ " — no beat found.").postln;
-            this.prLogEvent(\overdubDetect,
-                (outcome: \tooFew, force: force, onsetCount: folded.size));
-            if(force) {
-                this.prRefused(\detectMeterFromOverdub, "no beat in the last overdub: "
-                    ++ folded.size ++ " onsets, " ++ overdubMinOnsets ++ " needed"
+            if(folded.isEmpty and: { force }) {
+                this.prRefused(\detectMeterFromOverdub, "no onsets heard in the last overdub"
                     // Onsets are only gathered while the switch is on.
-                    ++ (if(analyzeOverdubs) { "" } { " · Overdub meter is off" }))
+                    ++ (if(analyzeOverdubs) { "" } { " · Listen to overdubs is off" }))
             };
+            this.prOverdubNotesOnly(\tooFew, force, folded);
             ^this
         };
         // Anchor the grid at the first onset; accentAlign then recovers where the
@@ -1381,12 +1393,7 @@ Looper {
         if(result[\error].notNil) {
             ("Overdub detect: no grid fits these " ++ folded.size
                 ++ " onsets (" ++ result[\error] ++ ").").postln;
-            this.prLogEvent(\overdubDetect, (outcome: \noFit, force: force,
-                onsetCount: folded.size, error: result[\error]));
-            if(force) {
-                this.prRefused(\detectMeterFromOverdub,
-                    "no meter fits the last overdub's " ++ folded.size ++ " onsets")
-            };
+            this.prOverdubNotesOnly(\noFit, force, folded, result[\error]);
             ^this
         };
 
@@ -1412,8 +1419,8 @@ Looper {
         // `folded` is already [[loopPhase, strength], ...] merged onto one pass,
         // which is exactly the pattern format — so a loop whose first take had no
         // attacks at all still gets onset notes, from the overdub that gave it
-        // its meter.
-        this.prBuildOnsetPattern(folded, loopSecs);
+        // its meter. What the pattern held stays: its sound is in the loop too.
+        this.prAddOverdubNotes;
         this.slicesPart.build(this.prOnsetFrames, false);
         this.prGranularFollow;
         onAnalysis.value(result);
@@ -1423,6 +1430,33 @@ Looper {
             result: Looper.resultForLog(result),
             candidates: (result[\candidates] ? []).collect { |c| Looper.resultForLog(c) }));
         this.prStartTransportAtPhase(result);
+    }
+
+    // No meter in the overdub: its onsets join the onset notes where they were
+    // played, and play from now (the onset kit needs the loop's length, no
+    // meter). The loop's own reading stays as it is.
+    prOverdubNotesOnly { |outcome, force, folded, error|
+        var added = this.prAddOverdubNotes;
+        this.prLogEvent(\overdubDetect, (outcome: outcome, force: force,
+            onsetCount: folded.size, error: error, added: added, onsets: folded));
+        if(added > 0) {
+            this.slicesPart.build(this.prOnsetFrames, false);
+            this.startOnsetNotes;
+        };
+        if(folded.notEmpty and: { force or: { added > 0 } }) {
+            ("Overdub: no meter; " ++ added ++ " of " ++ folded.size ++ " onsets new to the onset notes.").postln;
+            this.changed(\overdubOnsetsAdded, added, folded.size);
+        };
+    }
+
+    // The last overdub's onsets into the onset notes' pattern; answers how many
+    // were new. Repeated where the loop was multiplied since, as its sound was.
+    prAddOverdubNotes {
+        var loopSecs = loopFrames / server.sampleRate, secs = overdubSecs ? loopSecs, one, reps;
+        reps = (loopSecs / secs).round.asInteger.max(1);
+        one = this.prFoldOverdubOnsets(secs);
+        ^this.onsetNotesPart.addHits(
+            reps.collect { |r| one.collect { |p| [p[0] + (r * secs), p[1]] } }.flatten(1), loopSecs)
     }
 
     // Live's 1.1.1 has to land on the detected downbeat, so hold the transport
@@ -2215,6 +2249,7 @@ Looper {
         analysedResult = nil;
         readingIndex = 0;
         undoState = nil;
+        this.prForgetOverdub;
         this.keyPart.clear;
         this.prClearOnsetPattern;
         this.slicesPart.clear;
@@ -2835,6 +2870,9 @@ Looper {
         startFrame = 0;
         this.prRotatePositions(secs);
         this.onsetNotesPart.rotate(secs);
+        // The last overdub's onsets with the audio they are in (the fold
+        // wraps them); a new List, for the undo snapshot holds the old one.
+        overdubOnsets = List.newFrom(overdubOnsets.collect { |p| [p[0] + secs, p[1]] });
         this.keyPart.rotate(secs);
         this.slicesPart.rotate(p[\frames]);
         this.wavePart.rotate(p[\frames], p[\n]);
@@ -3580,6 +3618,11 @@ Looper {
         readingIndex   = undoState.readingIndex ? 0;
         this.prCancelReading;
         this.onsetNotesPart.restoreTake(undoState);
+        // The overdub undone may be running still. Its onsets go with its
+        // sound, or Use overdub would play notes the loop no longer holds.
+        this.stopOverdubAnalysis;
+        overdubOnsets = List.newFrom(undoState[\overdubOnsets] ? []);
+        overdubSecs = undoState[\overdubSecs];
         this.keyPart.restoreTake(undoState);
         this.slicesPart.restoreTake(undoState);
         this.wavePart.restoreTake(undoState);
@@ -3632,7 +3675,10 @@ Looper {
             // which reading it was on.
             analysedResult: analysedResult,
             readingIndex: readingIndex,
-            state: state
+            state: state,
+            // A copy: the next overdub clears the List.
+            overdubOnsets: overdubOnsets.asArray.copy,
+            overdubSecs: overdubSecs
         // The onset notes' pattern and dice belong to the buffer contents
         // snapshotted here; without them, undo restores the audio and leaves
         // the previous take's rhythm playing over it (LooperOnsetNotes.takeState).
