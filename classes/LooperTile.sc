@@ -153,11 +153,16 @@ LooperTile : UserView {
 
     // The label's font, smaller where the label and the footswitch words would
     // meet in `room` px.
-    prLabelFont { |label, room|
-        var f = labelFont, size = labelFont.size ? 14;
-        while { (label.bounds(f).width > room) and: { size > 11 } } {
+    prLabelFont { |label, room| ^this.prFontIn(label, labelFont, room, 11) }
+
+    // `font`, a px smaller at a time down to `least`, until `str` fits `room`
+    // px. The second line's too: the system's mono, where Nitti is not
+    // installed, can be wider than what the tile was laid out for.
+    prFontIn { |str, font, room, least|
+        var f = font, size = font.size ? 14;
+        while { (str.bounds(f).width > room) and: { size > least } } {
             size = size - 1;
-            f = Font(labelFont.name, size, labelFont.bold ? false);
+            f = Font(font.name, size, font.bold ? false);
         };
         ^f
     }
@@ -246,7 +251,8 @@ LooperTile : UserView {
             };
             sub !? { |s|
                 half = (subFont.size ? 11) + 6;
-                Pen.stringInRect(s.asString, Rect(pad, h - half - 4, w - (2 * pad), half), subFont,
+                Pen.stringInRect(s.asString, Rect(pad, h - half - 4, w - (2 * pad), half),
+                    this.prFontIn(s.asString, subFont, w - (2 * pad), 9),
                     this.prFade(ink, subAlpha), QAlignment(\left));
             };
         };

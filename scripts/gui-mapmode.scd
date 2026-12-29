@@ -442,7 +442,7 @@ if(~mapMode == true) { ~mapModeOff !? { |f| f.value } };
 // like keyboard focus, or a switch left on). On: filled \map, white text and a
 // white underline. Cmd+M does the same.
 ~buildMapButton = {
-    ~mapButton = LooperTile().cycles_(false).fixedHeight_(52).minWidth_(150)
+    ~mapButton = LooperTile().cycles_(false).fixedHeight_(52).minWidth_(if(MegaFiles.isMac) { 150 } { 186 })
         .font_(~guiMono.(15, true)).pad_(10)
         .toolTip_("MIDI Map mode: click a control, then move or press what is to drive it (Cmd+M).")
         .action_({ ~mapModeToggle.() });
@@ -450,10 +450,10 @@ if(~mapMode == true) { ~mapModeOff !? { |f| f.value } };
     ~mapButton
 };
 ~mapButtonPaint = {
-    var on = ~mapMode == true;
+    var on = ~mapMode == true, words = "MIDI MAP  " ++ ~guiCmdKey.("M");
     ~mapButton !? { |b|
         if(b.isClosed.not) {
-            b.states_([["MIDI MAP  ⌘M", ~gt[\ink], nil], ["MIDI MAP  ⌘M", Color.white, ~gt[\map]]]);
+            b.states_([[words, ~gt[\ink], nil], [words, Color.white, ~gt[\map]]]);
             b.value_(on.binaryValue);
             b.mark_(if(on) { Color.white } { ~gt[\map] });
             b.border_(if(on) { nil } { ~gt[\line] }).borderWidth_(if(on) { 2 } { 1 });
@@ -491,7 +491,7 @@ if(~mapMode == true) { ~mapModeOff !? { |f| f.value } };
     b[\keepLeave] = button.("Keep", { ~mapLeaveAnswer.(\keep) });
     b[\discard] = button.("Discard", { ~mapLeaveAnswer.(\discard) });
     b[\later] = button.("Later", { ~mapLeaveAnswer.(\later) });
-    b[\undo] = button.("Undo · ⌘Z", { ~midiMapUndo.() }, 110).toolTip_("Take the last change back (Cmd+Z).");
+    b[\undo] = button.("Undo · " ++ ~guiCmdKey.("Z"), { ~midiMapUndo.() }, 110).toolTip_("Take the last change back (Cmd+Z).");
     b[\keep] = button.("Keep", { ~midiGuiKeep.() })
         .toolTip_("Keep this map as yours: the next boot starts with it. Nothing is written before this.");
     b[\done] = LooperTile().states_([["Done", Color.new255(11, 11, 12), Color.white]]).cycles_(false)

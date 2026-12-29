@@ -236,6 +236,9 @@
     t.setProperty(\wordWrap, false);
     t
 };
+// A shortcut as this system's keyboard names it: "⌘M" on a Mac, "Ctrl+M" on
+// Linux, where Ctrl does what Cmd does there.
+~guiCmdKey = { |key| (if(MegaFiles.isMac) { "⌘" } { "Ctrl+" }) ++ key };
 ~guiMonoText = { |str, size = 12, color, medium = true|
     StaticText().string_(str ? "").font_(~guiMono.(size, medium)).stringColor_(color ? ~gt[\ink])
 };

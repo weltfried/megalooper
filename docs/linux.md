@@ -109,6 +109,11 @@ MEGALOOPER_SCALE=0.75 ./tools/megalooper   # any number
 MEGALOOPER_SCALE=1 ./tools/megalooper      # no scaling
 ```
 
+On a screen at a fractional scale (1.25, 1.5), the window stands empty for
+about half a second as it opens: it waits to hear the scale, so that nothing is
+drawn at the wrong one. Moved to a screen with another scale, its tiles can look
+too large and cut off; switch the theme (**T**) twice to draw them again.
+
 ## Audio
 
 SuperCollider's server speaks JACK. With `pipewire-jack`, PipeWire answers.

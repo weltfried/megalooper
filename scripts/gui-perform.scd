@@ -770,9 +770,13 @@
 
 // The actions column takes 300 px, not 400, when the window is narrower than the
 // pane is as designed (its tiles need about 285). Called with the window's
-// width, as ~guiTopBarFit is.
-~performFit = { |width|
+// width, as ~guiTopBarFit is. In a window lower than the 900 px it is laid out
+// for, its tiles are 9 px lower each, so the onset threshold under them is still
+// whole on a 1080p screen at 1.25 (864 px).
+~performFit = { |width, height = 900|
     var to = if(width < (~performPaneMin ? 0)) { 300 } { 400 };
+    var tileH = if(height < 900) { 47 } { 56 };
+    ~performActions !? { |d| d.do { |t| if(t.isClosed.not and: { t.bounds.height != tileH }) { t.fixedHeight_(tileH) } } };
     ~performRight !? { |v| if(v.isClosed.not and: { v.bounds.width != to }) { v.fixedWidth_(to) } };
 };
 

@@ -815,8 +815,32 @@
 // ---- The window ---------------------------------------------------------------------------
 // `show` false builds the window without showing it: the headless checks
 // (check-gui-maptags.scd) read its views, and must not take the screen.
+// Show the window with its content hidden, and the content a moment later.
+// Wayland tells a window its screen's scale only once it is up. Till then Qt
+// takes the next whole number (2 on a screen at 1.25), and a UserView keeps
+// the picture it drew at that scale until its size changes: the tiles, the
+// logo and the state block stood 2 / 1.25 times too large in their own
+// places, cut off (2026-12-29). A hidden view paints nothing, so each one's
+// first picture is at the screen's scale. Several short waits and not one
+// long one: Qt hears of the scale between them, however busy a boot is.
+~guiScaleWaits = 8;
+~guiShowScaled = { |window, content|
+    content.visible_(false);
+    window.front;
+    Routine {
+        ~guiScaleWaits.do { 0.05.wait };
+        if(window.isClosed.not) {
+            content.visible_(true);
+            // The fits read what is visible: nothing was till now, and Qt
+            // says so only a moment after it is shown.
+            0.05.wait;
+            if(window.isClosed.not) { window.view.onResize.value };
+        };
+    }.play(AppClock);
+};
+
 ~buildGuiWindow = { |show = true|
-    var topBar, gen, views, viewsHolder, footer, holder, scroll, row, sideRow, setupPages;
+    var topBar, gen, views, viewsHolder, footer, holder, scroll, row, sideRow, setupPages, content;
     var winRect = Rect(0, 0, 1440, 900);
     // A rebuild (the theme) opens where the player had put the window.
     var oldBounds = ~guiWindow !? { |w| if(w.isClosed.not) { w.bounds } };
@@ -953,7 +977,7 @@
     // instead of cutting the right-hand end off. The panes below keep their own
     // scrolling and their pinned width (see ~guiScroll).
     ~guiWindow.layout_(VLayout(
-        ScrollView().hasBorder_(false).background_(~gt[\bg]).canvas_(View().background_(~gt[\bg]).layout_(VLayout(
+        content = ScrollView().hasBorder_(false).background_(~gt[\bg]).canvas_(View().background_(~gt[\bg]).layout_(VLayout(
             topBar,
             ~guiRule.(),
             ~statusBand,
@@ -967,7 +991,7 @@
 
     // The top bar gives up its wordmark and the rig's name as the window narrows,
     // and the status band and strip take narrower columns.
-    ~guiWindow.view.onResize = { var w = ~guiWindow.view.bounds.width; ~guiTopBarFit.(w); ~guiStatusFit.(w); ~performFit.(w) };
+    ~guiWindow.view.onResize = { var w = ~guiWindow.view.bounds.width; ~guiTopBarFit.(w); ~guiStatusFit.(w); ~performFit.(w, ~guiWindow.view.bounds.height) };
 
     // Panes are built AFTER the holders exist, and each one swaps itself in.
     ~buildPerformPane.();
@@ -987,7 +1011,9 @@
     ~guiWindow.view.onResize.value;
 
     if(show != false) {
-        ~guiWindow.front;
+        // Linux: nothing in the window is painted until it knows its screen's
+        // scale (~guiShowScaled).
+        if(MegaFiles.isLinux) { ~guiShowScaled.(~guiWindow, content) } { ~guiWindow.front };
 
         // One deferred focus grab for the whole window. The panes each used to
         // do their own after their own .front; in one window that would be five

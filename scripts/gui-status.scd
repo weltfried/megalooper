@@ -943,7 +943,7 @@
     // back (~statusPaintAutostart).
     ~statusAutostartTile = ~mapTag.(LooperTile().cycles_(false)
         .states_([["○ Autostart", ~gt[\ink], nil], ["● Autostart", ~gt[\onacc], ~gt[\ink]]])
-        .border_(~gt[\line]).font_(~guiSans.(13)).fixedSize_(Size(128, 28)).pad_(6)
+        .border_(~gt[\line]).font_(~guiSans.(13)).fixedSize_(Size(116, 28)).pad_(6)
         .action_({ ~controlDo.('looper.autostart', \press, nil, \gui) }),
         'looper.autostart',
         "With no loop, the take starts on the first note you play: for playing without a\n"
@@ -963,6 +963,8 @@
         "The automatic level: how far the analysis turns the tap up (+) or down (-)\n"
             "to hear every take at one level. 0 dB until something has been played.\n"
             "The onset threshold shows beside it only when it is off its default (Perform, under the Arc).");
+    // On one line: a wide fallback font broke "auto +31 dB" in two.
+    ~guiOnsetThrLabel.setProperty(\wordWrap, false);
     ~midiWatch.(~guiOnsetThrLabel, { ~statusPaintThreshold.() });
     ~statusPosShown = IdentityDictionary.new;
     // On one line each: wrapping, a bar of ten beats or more ("BEAT 10/11")

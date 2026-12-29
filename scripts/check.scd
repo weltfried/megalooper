@@ -214,6 +214,7 @@ var callables = [
     \setupLooper, \wireLooperCallbacks, \wireLooperController,
     \keptPartPath, \keepPart, \loadKeptParts,
     \fitOnScreen, \guiHint, \guiTopBarFit, \guiStatusFit, \performFit, \guiSideRowsFit,
+    \guiShowScaled, \guiCmdKey,
     \buildGuiWindow, \guiSwapPane, \guiSelectTab, \guiTabIndex,
     \guiRefreshTabs, \guiSetTyping, \guiTakeString,
     \buildPerformPane, \performAction, \performRefreshAll, \sessionRecShort, \buildRigPane, \rigRow,
