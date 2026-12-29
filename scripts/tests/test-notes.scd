@@ -131,7 +131,7 @@ pending = nil;
 l = fresh.();
 notes.(l);
 l.slicesPart.build(l.prOnsetFrames);
-l.prTakeBegins(false);
+l.prTakeBegins;
 ~tEq.("a new take begins (Looper.prTakeBegins): its slices come with its analysis, the old ones gone",
     [l.sliceCount, ~tLastSet.(l, eng, \slicesOn)], [0, 0]);
 ~tEq.("...the undo snapshot it took keeps them", ~tGet.(l, \undoState)[\sliceStarts].size, attacks.size);

@@ -183,6 +183,26 @@ l.clear;
 l.trigger;
 ~tEq.("...cleared and a new take by hand: one recorder alive, the take's", alive.(l), [~tGet.(l, \recSynth).nodeID]);
 
+// ---- a take's start is not wiped ------------------------------------------------------------------------
+// Until 2026-12-29 a press copied the buffer to Undo's and zeroed it as the
+// recorder started: the server does both on its slow thread, so the zero
+// landed 20 to 150 ms into the take and silenced what was recorded till then.
+// The buffer is silent before a take instead: clear and undo leave it so.
+l = make.();
+l.trigger;
+~tEq.("a press: the take's buffer (0) is not zeroed, only Undo's (1)", zeros.(l), [1]);
+~tAssert.("...and nothing is copied", sent.(l).every { |m| named.(m, "b_gen").not },
+    sent.(l).select { |m| named.(m, "b_gen") }.asString);
+[[\clear, { |lp| lp.clear }], [\undo, { |lp| lp.undo }]].do { |c|
+    l = make.();
+    l.trigger;
+    id = ~tGet.(l, \recSynth).nodeID;
+    c[1].value(l);
+    ~tAssert.("a take dropped by " ++ c[0] ++ " while it records: its buffer zeroed once its recorder is freed",
+        { var m = sent.(l), f = m.detectIndex { |x| (x[0] == 11) and: { x[1] == id } };
+            f.notNil and: { m.drop(f).any { |x| named.(x, "b_zero") and: { x[1] == 0 } } } }.value, sent.(l).asString);
+};
+
 // ---- switched off, Cmd-period, free ---------------------------------------------------------------------
 l = make.();
 l.autostart = true;

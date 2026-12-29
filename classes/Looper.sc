@@ -628,8 +628,14 @@ Looper {
         var defName = if(inChannelCount == 1) { \looperRecMono } { \looperRec };
         // A press while Autostart waits: a take by hand, as without it.
         if(autostartSynth.notNil) { this.prAutostartDisarm };
-        this.prTakeBegins(true);
-        buffer.zero;
+        // The buffer is silent already and must not be zeroed (or copied) here:
+        // a take starts only with no loop, and what leads there leaves it so
+        // (the boot's alloc, clear, undo). Both run on the server's slow
+        // thread, after the recorder below has started, and a zero landing
+        // then wipes the take's start: 20 ms of silence at frame 0 for the
+        // zero of a 300 s buffer, 40 to 150 with the undo copy queued before
+        // it (measured 2026-12-29).
+        this.prTakeBegins;
         recStartTime = SystemClock.seconds;
         this.prTapLevelFollow;
         this.prFreeRecorder;
@@ -660,15 +666,14 @@ Looper {
     }
 
     // What a take's start does in the language, whether a press started it
-    // (startRecord) or Autostart's first note (prAutostartStarted). `audio`:
-    // the undo snapshot copies the buffer; Autostart's has nothing to copy
-    // (there was no loop) while its take is being written into it.
-    prTakeBegins { |audio|
+    // (startRecord) or Autostart's first note (prAutostartStarted). The undo
+    // snapshot has no audio to copy: there was no loop.
+    prTakeBegins {
         this.prCancelBBCutEnable;
         if(this.bbcut) { this.disableBBCut };
         // A reading armed for the loop being replaced has nothing to land on.
         this.prCancelReading;
-        this.snapshotForUndo(audio);
+        this.snapshotForUndo(false);
         onsets.clear;
         pitchSamples.clear;
         takeLevels = nil;
@@ -790,7 +795,7 @@ Looper {
         this.prFreeRecorder;
         recSynth = autostartSynth;
         autostartSynth = nil;
-        this.prTakeBegins(false);
+        this.prTakeBegins;
         recStartTime = SystemClock.seconds;
         // The key's capture from now: the take began its lead before the
         // note, a moment before this reply came.
@@ -3584,6 +3589,10 @@ Looper {
         undoState[\pitchSamples] !? { |o| pitchSamples = List.newFrom(o) };
         if(undoState.state == \empty) {
             this.stopPlayback;
+            // The take undone may have been recording during the copy above:
+            // silent again once its recorder is gone, for the next take
+            // (startRecord does not zero it).
+            buffer.zero;
             this.prSetState(\empty);
         } {
             engineSynth !? { |s|
@@ -3602,9 +3611,9 @@ Looper {
         "Undo.".postln;
     }
 
-    // `audio` false: a snapshot of no loop while a take is being written into
-    // the buffer (Autostart's start), so the undo buffer is zeroed, which is
-    // what a copy of no loop holds, rather than copied mid-take.
+    // `audio` false: a snapshot of no loop as a take starts in the buffer
+    // (prTakeBegins), so the undo buffer is zeroed, which is what a copy of
+    // no loop holds, rather than copied mid-take.
     snapshotForUndo { |audio = true|
         if(audio) { buffer.copyData(undoBuffer) } { undoBuffer.zero };
         undoState = this.prUndoState;
