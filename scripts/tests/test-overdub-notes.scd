@@ -9,13 +9,13 @@ if(~tAssert.isNil) { (thisProcess.nowExecutingPath.dirname +/+ "_harness.scd").l
 ~tFile.("test-overdub-notes");
 
 {
-var said, played, refused, times, make, dub, l, before, rolls;
+var said, reads, played, refused, times, make, dub, l, before, rolls;
 times = { |lp| (lp.onsetPattern ? []).collect { |p| (p[0] * 1000).round.asInteger } };
 // Hits are compared by their time in ms.
 // A loop of 4 s with no meter, playing, its onset notes on.
 make = {
     var lp = ~tLooper.();
-    said = List.new; played = List.new; refused = List.new;
+    said = List.new; reads = List.new; played = List.new; refused = List.new;
     ~tPut.(lp, \loopFrames, 4 * 48000);
     ~tPut.(lp, \state, \playing);
     ~tPut.(lp, \engineSynth, ~tStubSynth.(lp, \looperEngine));
@@ -23,7 +23,7 @@ make = {
     lp.onsetNoteSink = (startOnsets: { |self, lpr, pat, per| played.add([pat.size, per]) }, stopOnsets: { });
     lp.onsetNotes = true;
     played.clear;
-    SimpleController(lp).put(\overdubOnsetsAdded, { |o, w, added, heard| said.add([added, heard]) })
+    SimpleController(lp).put(\overdubOnsetsAdded, { |o, w, added, heard, read| said.add([added, heard]); reads.add(read) })
         .put(\refused, { |o, w, what, why| refused.add(why) });
     lp
 };
@@ -60,12 +60,23 @@ l.detectMeterFromOverdub(false);
 // ---- a loop with a meter ----------------------------------------------------------------
 l = make.();
 ~tPut.(l, \lastResult, (numerator: 4, denominator: 4, bpm: 120, tau: 0.5, k: 2, sub: 1, n: 8, loopDur: 4.0));
+before = l.instVarAt(\lastResult);
+l.prBuildOnsetPattern([[0.13, 0.5]], 4.0);
+~tPut.(l, \state, \overdubbing);
 dub.(l, [[0.7, 0.2]]);
+l.endOverdub;
+~tEq.("a loop with a meter: an overdub's end adds its notes all the same", times.(l), [130, 700]);
+~tEq.("...and the kit plays them", played.last, [2, 4.0]);
+~tEq.("...the footer told, and that no meter was looked for", [said.last, reads.last], [[1, 1], false]);
+dub.(l, (0..15).collect { |i| [i * 0.25, if(i % 3 == 0) { 1.0 } { 0.4 }] });
 l.detectMeterFromOverdub(false);
-~tEq.("with a meter, an overdub's end leaves the onset notes alone", l.onsetNoteCount, 0);
-l.detectMeterFromOverdub(true);
-~tEq.("...Use overdub adds them", times.(l), [700]);
-~tEq.("...and the meter stays", l.instVarAt(\lastResult)[\numerator], 4);
+~tAssert.("...a whole rhythm adds its notes, and the meter stays", l.instVarAt(\lastResult) === before
+    and: { l.onsetNoteCount == 18 }, l.onsetNoteCount);
+l.analyzeOverdubs = false;
+~tPut.(l, \state, \overdubbing);
+dub.(l, [[1.1, 0.2]]);
+l.endOverdub;
+~tEq.("with Listen to overdubs off, an overdub adds nothing", l.onsetNoteCount, 18);
 
 // ---- an overdub with a meter ---------------------------------------------------------------
 l = make.();
@@ -117,4 +128,5 @@ l.detectMeterFromOverdub(true);
 ~tEq.("...none new", ~overdubOnsetsWords.(0, 3), "No beat in the overdub: 3 onsets already in the onset notes");
 ~tEq.("...the switch off", ~overdubOnsetsWords.(2, 2, false),
     "No beat in the overdub: 2 onsets added to the onset notes · Onset notes is off");
+~tEq.("...a loop that has a meter", ~overdubOnsetsWords.(2, 2, true, false), "Overdub: 2 onsets added to the onset notes");
 }.value;

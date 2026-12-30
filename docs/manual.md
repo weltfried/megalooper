@@ -1074,22 +1074,23 @@ start. **Listen to overdubs**, in the take line of the status band, is on from t
 start; with the [fallback meter](#the-fallback-meter) off, as it starts, this
 is how a take with no beat found gets its meter.
 
-- **Runs on `endOverdub`**, and only while the loop still has **no valid meter**
-  (a length-anchored fallback counts as none). Without that gate every overdub
-  would re-tempo the drums mid-performance.
+- **Runs on `endOverdub`**, and sets a meter only while the loop still has
+  **no valid one** (a length-anchored fallback counts as none). Without that
+  gate every overdub would re-tempo the drums mid-performance.
 - It hears an overdub **only while the switch is on**: switch it on before
   you play the rhythm.
-- **The overdub's notes become [onset notes](#onset-notes)**, whether or not a
-  meter fits them. Over a sound with no beat, even one or two free notes then
+- **Every overdub's notes become [onset notes](#onset-notes)**, whether or not a
+  meter fits them, and whether or not the loop has one already. To overdub
+  without adding any, switch **Listen to overdubs** off. Over a sound with no beat, even one or two free notes then
   play the onset kit where you played them, every pass. Each overdub adds to
   what is there, and Undo takes an overdub's notes out with its sound. The
   loop still has no meter then, so the steps go on waiting. (Switch **Onset
   notes** on to hear them.)
-- **Use overdub**, beside it, does both with the last overdub now, past that
-  gate: for adding notes to a loop that has a meter. If a meter fits them, it
+- **Use overdub**, beside it, reads the meter from the last overdub now, past
+  that gate: for a loop whose meter came out wrong. If a meter fits, it
   replaces the loop's; the quality guards below still apply. The footer says
   what came of it: `Meter from the overdub: 7/8 @ 103.2 BPM · 4 bars ·
-  22 onsets`, or `No beat in the overdub: 5 onsets added to the onset notes`.
+  22 onsets`, or `No beat in the overdub: 5 onsets already in the onset notes`.
   Pressed again, it adds nothing twice.
 - Onsets arrive already in **loop coordinates**: the engine publishes its read
   position on a control bus and the analyser latches it at each onset, so
@@ -1174,7 +1175,7 @@ is the more useful of the two for a looper:
 
 The pattern comes from the same onsets the meter was fitted to. For a loop whose
 **first take had no attacks at all**, it comes from the overdubs you play over it,
-with or without a meter — so [Overdub meter detection](#overdub-meter-detection)
+and every later overdub adds its own while **Listen to overdubs** is on — so [Overdub meter detection](#overdub-meter-detection)
 also gets an atmospheric loop a drum part.
 
 ### Controls

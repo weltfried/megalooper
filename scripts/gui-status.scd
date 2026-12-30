@@ -913,17 +913,17 @@
         .border_(~gt[\line]).font_(~guiSans.(13)).fixedSize_(Size(164, 28)).pad_(6)
         .action_({ ~controlDo.('looper.analyzeOverdubs', \press, nil, \gui) }),
         'looper.analyzeOverdubs',
-        "Hear the notes of an overdub over a take that had no beat. As the overdub ends its\n"
-            "onsets join the onset notes, and if a meter fits them the loop gets it. Only while\n"
-            "the loop has no meter yet, so it cannot change the tempo under you. An overdub is\n"
-            "heard only while this is on: switch it on before you play.");
+        "Every overdub's onsets join the onset notes as it ends. If the loop has no meter yet\n"
+            "and one fits them, the loop gets it; a meter that is there stays, so the tempo\n"
+            "cannot change under you. An overdub is heard only while this is on: switch it on\n"
+            "before you play, or off to overdub without adding onset notes.");
     ~statusDetectNowButton = ~mapTag.(LooperTile().states_([["Use overdub", ~gt[\ink], nil]]).cycles_(false)
         .border_(~gt[\line]).font_(~guiSans.(13)).fixedSize_(Size(96, 28)).pad_(6)
         .action_({ ~controlDo.('looper.detectMeterFromOverdub', \press, nil, \gui) }),
         'looper.detectMeterFromOverdub',
-        "Use the last overdub's notes now, even if the loop already has a meter: its onsets\n"
-            "join the onset notes, and if a meter fits them it becomes the loop's. The footer\n"
-            "says what came of it. Pressed twice, it adds nothing twice.");
+        "Read the meter from the last overdub now, even if the loop already has one: if one\n"
+            "fits its onsets it becomes the loop's, and any not yet in the onset notes join\n"
+            "them. The footer says what came of it. Pressed twice, it adds nothing twice.");
     ~statusPaintDubMeter.();
     ~guiLevelView = UserView().canFocus_(false).fixedHeight_(18)
         .toolTip_("The input's level, -60 to 0 dB. With Autostart on, the line across it is the start\n"

@@ -379,15 +379,16 @@
             ~guiSay !? { |f| f.("Meter from the overdub: " ++ MeterAnalyzer.sigString(r)
                 ++ " @ " ++ r[\bpm].round(0.1) ++ " BPM · " ++ r[\k] ++ " bars · "
                 ++ r[\onsetCount] ++ " onsets") } },
-        // An overdub with no meter in it: its onsets play as onset notes.
-        overdubOnsetsAdded: { |looper, what, added, heard|
-            ~guiSay !? { |f| f.(~overdubOnsetsWords.(added, heard, looper.onsetNotes == true)) } }
+        // An overdub that set no meter: its onsets play as onset notes.
+        overdubOnsetsAdded: { |looper, what, added, heard, read|
+            ~guiSay !? { |f| f.(~overdubOnsetsWords.(added, heard, looper.onsetNotes == true, read)) } }
     ));
 };
-// "No beat in the overdub: 5 onsets added to the onset notes".
-~overdubOnsetsWords = { |added, heard, on = true|
+// "No beat in the overdub: 5 onsets added to the onset notes";
+// "Overdub: 5 onsets ..." where no meter was looked for (the loop has one).
+~overdubOnsetsWords = { |added, heard, on = true, read = true|
     var n = if(added > 0) { added } { heard };
-    "No beat in the overdub: " ++ n ++ " onset" ++ (if(n == 1) { "" } { "s" })
+    (if(read) { "No beat in the overdub: " } { "Overdub: " }) ++ n ++ " onset" ++ (if(n == 1) { "" } { "s" })
         ++ (if(added > 0) { " added to" } { " already in" }) ++ " the onset notes"
         ++ (if(on) { "" } { " · Onset notes is off" })
 };

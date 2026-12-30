@@ -87,7 +87,8 @@ Looper {
     // then starts Live. On by default since 2026-11-07: with the fallback
     // meter off (its default, MeterAnalyzer.fallbackOn), a take with no beat
     // has no meter, and an overdub is how it gets one. Gated on that: a loop
-    // with a meter is never re-read (prHasValidMeter).
+    // with a meter is never re-read (prHasValidMeter), its overdubs only add
+    // their onsets to the onset notes.
     var <analyzeOverdubs = true;
     // The loop is already a fixed length here, which makes the fit MORE
     // constrained than take one — but an atmospheric loop tends to be long, and
@@ -508,8 +509,8 @@ Looper {
             readingIndex: [\state, [\index], "which reading of the take is in force (0: the analyser's)"],
             chord: [\event, [\segment], "the chord the loop plays now (a segment Event)"],
             overdubDetected: [\event, [\result], "a meter read from an overdub"],
-            overdubOnsetsAdded: [\event, [\count, \heard],
-                "an overdub with no meter: how many of its onsets the onset notes gained, of those heard"],
+            overdubOnsetsAdded: [\event, [\count, \heard, \read],
+                "an overdub that set no meter: how many of its onsets the onset notes gained, of those heard, and whether a meter was looked for"],
             loopKey: [\state, [\key], "the loop's key as heard (LoopKey.keyOf: root, pcs, name, cents...), nil for none"],
             tapStarved: [\state, [\gap], "the take was heard this many dB under the input on the tap, or nil"],
             tapGain: [\state, [\gain], "the automatic level in front of the onset detector, linear"],
@@ -519,7 +520,7 @@ Looper {
             autostartWaiting: [\state, [\waiting], "no loop, and Autostart waits for the first note"],
             startLevelDb: [\state, [\db], "the level a first note rises through to start a take, dBFS"],
             liveOnset: [\event, [\time, \strength], "the monitor heard an onset (SystemClock seconds, 0..1)"],
-            analyzeOverdubs: [\state, [\on], "overdubs are listened to: while the loop has no meter, for one and for onset notes"],
+            analyzeOverdubs: [\state, [\on], "overdubs are listened to: for onset notes and, while the loop has none, a meter"],
             trainingExport: [\event, [\base], "a labelled loop written: the path its files share"],
             // ---- the rig
             inChannelCount: [\state, [\count], "1 or 2 input channels"],
@@ -1069,8 +1070,9 @@ Looper {
             "Playing.".postln;
             if(analyzeOverdubs) {
                 this.stopOverdubAnalysis;
-                // Gated: only a loop that has no meter yet. Otherwise every
-                // overdub would re-tempo Live mid-performance.
+                // The meter is gated: only a loop that has none yet. Otherwise
+                // every overdub would re-tempo Live mid-performance. The onset
+                // notes gain the overdub's onsets either way.
                 this.detectMeterFromOverdub(false);
             };
         };
@@ -1367,8 +1369,10 @@ Looper {
             ^this
         };
         if(force.not and: { this.prHasValidMeter }) {
-            "Overdub detect: loop already has a meter — skipping.".postln;
-            this.prLogEvent(\overdubDetect, (outcome: \skipped, force: force));
+            // A few stray onsets are enough to give a take a meter, so its
+            // overdubs' notes must not hang on it having none (2026-12-30).
+            "Overdub detect: the loop has a meter, which stays.".postln;
+            this.prOverdubNotesOnly(\skipped, force, this.prFoldOverdubOnsets(loopSecs));
             ^this
         };
         folded = this.prFoldOverdubOnsets(loopSecs);
@@ -1432,7 +1436,7 @@ Looper {
         this.prStartTransportAtPhase(result);
     }
 
-    // No meter in the overdub: its onsets join the onset notes where they were
+    // No meter in the overdub, or none looked for (\skipped): its onsets join the onset notes where they were
     // played, and play from now (the onset kit needs the loop's length, no
     // meter). The loop's own reading stays as it is.
     prOverdubNotesOnly { |outcome, force, folded, error|
@@ -1444,8 +1448,8 @@ Looper {
             this.startOnsetNotes;
         };
         if(folded.notEmpty and: { force or: { added > 0 } }) {
-            ("Overdub: no meter; " ++ added ++ " of " ++ folded.size ++ " onsets new to the onset notes.").postln;
-            this.changed(\overdubOnsetsAdded, added, folded.size);
+            ("Overdub: " ++ added ++ " of " ++ folded.size ++ " onsets new to the onset notes.").postln;
+            this.changed(\overdubOnsetsAdded, added, folded.size, outcome != \skipped);
         };
     }
 
