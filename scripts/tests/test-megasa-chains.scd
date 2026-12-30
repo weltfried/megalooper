@@ -256,13 +256,16 @@ fingerprint = { |bytes|
 // (nrt-filter.scd); nrt-chains passed on it, as before. The same day its
 // Vowel, Ladder and Comb types and Drive (nrt-filter.scd); nrt-chains
 // passed on it again (all but BIAS FX, which the sandbox cannot load).
+// And 2026-12-30: one Key more, the onset kit's, so \keyBuses has six places;
+// nrt-filter and nrt-utility passed on it (nrt-chains was not run: its take is
+// not on the Linux machine this was made on).
 baseline = (
     'megaSAChainIn': [216, 30983118],
     'megaSAChainCopy': [151, 298444183],
     'megaSADevNull': [144, 992001537],
     'megaSADevShifter': [3148, 917785194],
     'megaSADevDelay': [2246, 880224587],
-    'megaSADevFilter': [28912, 853727525],
+    'megaSADevFilter': [28925, 631627689],
     'megaSADevPitchLoop': [5137, 789196505],
     'megaSADevEcho': [4036, 513022876],
     'megaSADevSaturator': [3088, 619047135],
@@ -577,7 +580,7 @@ sent = stub[\msgs].copyToEnd(before).asArray;
 ~tEq.("a tempo is one n_set of the beat to each chain's group", sent,
     [[15, sa.guitarChain.group.nodeID, \beatDur, 0.5], [15, sa.loopChain.group.nodeID, \beatDur, 0.5],
         [15, sa.drumsChain.group.nodeID, \beatDur, 0.5], [15, sa.bassChain.group.nodeID, \beatDur, 0.5],
-        [15, sa.synthChain.group.nodeID, \beatDur, 0.5]]);
+        [15, sa.synthChain.group.nodeID, \beatDur, 0.5], [15, sa.onsetChain.group.nodeID, \beatDur, 0.5]]);
 if(vst.notNil) { ~tEq.("...and the plugin's own tempo, which it reads instead of a control", fake[\tempo], 120) };
 sa.setTimeSignature(7, 8);
 if(vst.notNil) { ~tEq.("a time signature goes to the plugin as its host's", fake[\timeSignature], [7, 8]) };

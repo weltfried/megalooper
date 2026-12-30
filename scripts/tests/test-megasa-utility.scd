@@ -84,16 +84,16 @@ var keyArgs = { |srv, node|
     MegaSAFx.paramsOf(\compressor).collect(_[\name]).keep(-2)
         ++ [key[\spec].default, MegaSAFx.param(\compressorKeyFilter)[\spec].default],
     [\compressorKey, \compressorKeyFilter, 0, 20000]);
-~tEq.("...the Key a menu: itself, then each chain in the order the server runs them",
-    key[\choices].collect(_[1]), ["Itself", "Instrument", "Instrument 2", "Loop", "Drums", "Synth"]);
+~tEq.("...the Key a menu: itself, then each chain, the onset kit last (a sound keeps a Key by its number)",
+    key[\choices].collect(_[1]), ["Itself", "Instrument", "Instrument 2", "Loop", "Drums", "Synth", "Onset kit"]);
 ~tEq.("...one choice per key track, 1 on", key[\choices].drop(1).collect(_[0]), (1 .. MegaSAFx.keyTracks.size));
 ~tEq.("the Compressor and the Envelope Filter are keyed (test-filter-grid.scd: the filter's Key)",
     MegaSAFx.typeKeys.select { |k| MegaSAFx.type(k)[\keyed] == true }, [\filter, \compressor]);
 
 srv = ~tStubServer.();
 sa = ~tMegaSA.(srv, nil, nil, nil, nil, nil, 1);
-want = [sa.guitarBus, sa.bassBus, sa.loopFxBus, sa.stepsBus, sa.synthBus].collect(_.index);
-~tEq.("the key busses: the instrument's, the bass's, the loop's after its chain, the drums' and the synth's",
+want = [sa.guitarBus, sa.bassBus, sa.loopFxBus, sa.stepsBus, sa.synthBus, sa.onsetOutBus].collect(_.index);
+~tEq.("the key busses: the instrument's, the bass's, the loop's after its chain, the drums', the synth's and the onset kit's",
     MegaSAFx.keyTracks.collect { |t| sa.chainFor(t).bus.index }, want);
 ~tEq.("...and every chain holds them all", sa.chains.collect(_.keyBuses), want ! sa.chains.size);
 d = sa.insertDevice(\guitar, nil, \compressor);

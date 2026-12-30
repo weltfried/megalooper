@@ -3,7 +3,7 @@
 //     sclang scripts/sa/nrt-drumchain.scd
 //
 // One offline render (scsynth -N on a far port; megalooper, if it runs, is
-// not touched). Five copies of the drums' path side by side, each on a bus
+// not touched). Nine copies of the drums' path side by side, each on a bus
 // of its own, as MegaSA builds it: a voice plays onto the bus, then the
 // chain's group (its source, which feeds nothing, and its devices, each
 // working on the bus in place), then the drums' effects synth
@@ -16,9 +16,18 @@
 //      reverb is given comes out 480 samples later (nrt-drums-fx.scd, 1)
 //   4  a Saturator on the chain, switched off
 //
+// And the onset kit's path, whose chain comes after its effects synth
+// (\megaSAOnsetFx), on the bus that writes:
+//
+//   5  the kit's effects alone: the onset kit as it was
+//   6  the same with an empty chain
+//   7  a Saturator on the chain, switched on
+//   8  a Dual Delay, 400 ms, all wet, and the effects synth paused before the
+//      repeat, as MegaSADrums rests it between hits: the repeat is heard
+//
 // Exits 0 if every check passed, 1 otherwise.
 (
-var sr = 48000, dur = 1.0, paths = 5, chans = paths * 2, delay = 480;
+var sr = 48000, dur = 1.0, paths = 9, onsetPaths = 5, chans = paths * 2, delay = 480;
 var tmp = PathName.tmp +/+ "megalooper-nrt-drumchain-" ++ thisProcess.pid;
 var osc = tmp +/+ "drumchain.osc", wav = tmp +/+ "drumchain.wav";
 var pass = 0, fail = 0, fails = List.new;
@@ -32,7 +41,7 @@ var ok = { |label, cond, detail|
 var voice = SynthDef(\nrtDrumChainVoice, { |out|
     OffsetOut.ar(out, (SinOsc.ar(1000) * EnvGen.ar(Env.perc(0.001, 0.2), doneAction: 2) * 0.5) ! 2);
 });
-var defs, bus = { |i| 32 + (2 * i) }, sources = 1000, chains = 1001, effects = 1002;
+var defs, bus = { |i| 32 + (2 * i) }, out2 = { |i| 64 + (2 * i) }, sources = 1000, chains = 1001, effects = 1002;
 var deltaIr = 0, deltaSpec = 1, zeroSpec = 2, dummySpec = 3;
 var specSize = { |n| PartConv.calcBufSize(MegaSADrumsFx.fftSize, (numFrames: n)).asInteger };
 var fx = { |i, mix, irOn, specs|
@@ -43,7 +52,8 @@ var dry = { dummySpec ! 4 };
 var score, cmd, said, sf, data, frames, chan, rmsDb, differ, finite, lagOf;
 
 MegaSADrums.loadSynthDefs;
-defs = [voice, MegaSAFx.sourceDefs.detect { |d| d.name.asSymbol == \megaSAChainOn }, MegaSAFx.deviceDef(\saturator),
+defs = [SynthDef(\nrtChainTap, { |in, out| Out.ar(out, In.ar(in, 2)) }), MegaSAFx.deviceDef(\delay),
+    SynthDescLib.global[\megaSAOnsetFx] !? { |x| x.def }, voice, MegaSAFx.sourceDefs.detect { |d| d.name.asSymbol == \megaSAChainOn }, MegaSAFx.deviceDef(\saturator),
     SynthDescLib.global[\megaSADrumsFx] !? { |x| x.def }];
 if(defs.any(_.isNil)) { "NRT DRUM CHAIN FAILED — a SynthDef is missing".postln; 1.exit } {
 File.mkdir(tmp);
@@ -69,6 +79,21 @@ score = defs.collect { |d| [0.0, [\d_recv, d.asBytes]] }
         // The drums' effects, after every chain.
         fx.(0, 0, 0, dry.value), fx.(1, 0, 0, dry.value), fx.(2, 0, 0, dry.value),
         fx.(3, 1, 1, [deltaSpec, zeroSpec, zeroSpec, deltaSpec]), fx.(4, 0, 0, dry.value)
+    ]
+    // The onset kit's: its effects onto a bus of their own, the chain there,
+    // then a tap in the strip's place.
+    ++ (onsetPaths .. paths - 1).collect { |i| [
+        [0.0, [\s_new, \megaSAOnsetFx, 1400 + i, 1, effects, \in, bus.(i), \out, out2.(i)]],
+        [0.0, [\s_new, \nrtChainTap, 1500 + i, 1, effects, \in, out2.(i), \out, 2 * i]]
+    ] }.flatten(1)
+    ++ [
+        [0.0, [\s_new, \megaSAChainOn, 1206, 3, 1406, \bus, out2.(6)]],
+        [0.0, [\s_new, \megaSAChainOn, 1207, 3, 1407, \bus, out2.(7)]],
+        [0.0, [\s_new, \megaSADevSaturator, 1307, 3, 1207, \bus, out2.(7), \saturatorOn, 1]],
+        [0.0, [\s_new, \megaSAChainOn, 1208, 3, 1408, \bus, out2.(8)]],
+        [0.0, [\s_new, \megaSADevDelay, 1308, 3, 1208, \bus, out2.(8), \delayOn, 1, \delayTimeL, 0.4, \delayTimeR, 0.4,
+            \delayFeedback, 0, \delayMix, 1, \delayModDepth, 0]],
+        [0.42, [\n_run, 1408, 0]]
     ]
     // The voices, mid-block, as the drums' are stamped.
     ++ paths.collect { |i| [0.1001, [\s_new, \nrtDrumChainVoice, -1, 1, sources, \out, bus.(i)]] }
@@ -127,6 +152,16 @@ if(sf.isNil or: { sf.numFrames < ((dur - 0.2) * sr) }) {
     ok.("a device switched off passes the drums as they were",
         [0, 1].every { |c| differ.(chan.(c, 0, 0.9), chan.(8 + c, 0, 0.9)) < 1e-6 },
         [differ.(chan.(0, 0, 0.9), chan.(8, 0, 0.9)), differ.(chan.(1, 0, 0.9), chan.(9, 0, 0.9))].asString);
+    ok.("the onset kit: an empty chain changes nothing, sample for sample",
+        [0, 1].every { |c| differ.(chan.(10 + c, 0, 0.9), chan.(12 + c, 0, 0.9)) == 0 } and: { rmsDb.(chan.(10, 0.1, 0.3)) > -30 },
+        [differ.(chan.(10, 0, 0.9), chan.(12, 0, 0.9)), rmsDb.(chan.(10, 0.1, 0.3))].asString);
+    ok.("...a Saturator on it is heard, and silent before the hit",
+        [0, 1].every { |c| differ.(chan.(10 + c, 0.1, 0.3), chan.(14 + c, 0.1, 0.3)) > 0.01 }
+            and: { rmsDb.(chan.(14, 0, 0.0995)) < -100 },
+        [differ.(chan.(10, 0.1, 0.3), chan.(14, 0.1, 0.3)), rmsDb.(chan.(14, 0, 0.0995))].asString);
+    ok.("...a delay's repeat is heard with the kit's effects at rest, and nothing sticks on the bus after it",
+        (rmsDb.(chan.(16, 0.5, 0.6)) > -40) and: { rmsDb.(chan.(16, 0.5, 0.6)) > (rmsDb.(chan.(16, 0.85, 0.94)) + 20) },
+        [rmsDb.(chan.(16, 0.1, 0.2)), rmsDb.(chan.(16, 0.5, 0.6)), rmsDb.(chan.(16, 0.85, 0.94))].asString);
     ok.("every render is finite", (0..chans - 1).every { |c| finite.(chan.(c, 0, 0.9)) });
 
     [osc, wav].do { |f| if(File.exists(f)) { File.delete(f) } };

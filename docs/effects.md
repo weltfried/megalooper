@@ -205,7 +205,7 @@ own:
 | **Envelope** | −100 to 100 % | +76 % | How far your picking moves the cutoff; 100 % is four octaves. Negative moves it down instead |
 | **Sense** | 0.5 to 30× | 3× | How hard a pick has to be to reach the top of the envelope. Higher reacts to softer playing |
 | **Release** | 10 ms to 3 s | 250 ms | How fast the envelope lets go after a note |
-| **Key** | Itself, Instrument, Instrument 2, Loop, Drums, Synth | Itself | Whose playing opens the filter: its own input, or another chain as it leaves its effects |
+| **Key** | Itself, Instrument, Instrument 2, Loop, Drums, Synth, Onset kit | Itself | Whose playing opens the filter: its own input, or another chain as it leaves its effects |
 | **Key Filter** | 40 Hz to 20 kHz | 20 kHz (out) | Cuts the key above it, 24 dB an octave, so only its lows open the filter |
 | **LFO Wave** | Sine, Triangle, Saw, Square, Ramp Up, Ramp Down, Wander, S&H | Ramp Up | The LFO's shape. Saw falls fast and settles; Ramp Down falls in a straight line. Wander glides at random; S&H jumps at random |
 | **LFO Amt** | 0 to 100 % | 89 % | How far the LFO moves the cutoff; 100 % is three octaves each way |
@@ -391,6 +391,8 @@ own down:
 
 - **On the loop, keyed by the Instrument**, the loop makes room while you play
   over it and comes back when you stop.
+- **On the drums or the loop, keyed by the Onset kit**, they duck under your
+  onset notes.
 - **On instrument 2, the synth or the loop, keyed by the Drums**, it pumps on the
   kick. Turn **Key Filter** down to about 100 Hz, so only the kick's lows move
   it, not the hi-hats.
@@ -415,7 +417,7 @@ hear but don't loop, put it on the loop, instrument 2 or the synth.
 | **Knee** | 0 to 24 dB | 6 dB | How gently it starts around the threshold; 0 is a hard corner |
 | **Makeup** | 0 to 24 dB | 0 dB | Gain back after it |
 | **Dry/Wet** | 0 to 100 % | 100 % | The signal as it came against the compressed one. Lower is parallel compression |
-| **Key** | Itself, Instrument, Instrument 2, Loop, Drums, Synth | Itself | What turns it down. Random leaves it where it is |
+| **Key** | Itself, Instrument, Instrument 2, Loop, Drums, Synth, Onset kit | Itself | What turns it down. Random leaves it where it is |
 | **Key Filter** | 40 Hz to 20 kHz | 20 kHz (out) | Cuts the key above it, 24 dB an octave, so only its lows turn it down |
 
 ## Noise Gate

@@ -277,7 +277,7 @@ ok.("free at 2 Hz: a cycle every half second, wherever the grid is",
             [0.05, ([\s_new, MegaSAFx.deviceDefName(\filter), base + 2, 3, base, \bus, bus, \filterOn, 1,
                 \filterType, 0, \filterFreq, 200, \filterRes, 0, \filterEnvAmount, 1, \filterSense, 3,
                 \filterRelease, 0.05, \filterLfoAmount, 0, \filterKey, c[1], \filterKeyFilter, c[2],
-                \keyBuses, [90, 90, 90, keyBus, 90]]).asOSCArgArray],
+                \keyBuses, [90, 90, 90, keyBus, 90, 90]]).asOSCArgArray],
             [0.05, [\s_new, \nrtFilterTap, base + 3, 3, base + 2, \bus, bus, \out, i]],
             [dur - 0.05, [\n_free, base, base + 2, base + 3, base + 4]]
         ];
@@ -367,7 +367,7 @@ ok.("free at 2 Hz: a cycle every half second, wherever the grid is",
             [0.05, [\s_new, \nrtFilterTypeSrc, base, 1, 0, \bus, bus, \kind, c[5]]],
             [0.05, ([\s_new, MegaSAFx.deviceDefName(\filter), base + 2, 3, base, \bus, bus, \filterOn, 1,
                 \filterType, c[1], \filterFreq, c[2], \filterRes, c[3], \filterDrive, c[4],
-                \filterEnvAmount, 0, \filterLfoAmount, 0, \keyBuses, [90, 90, 90, 90, 90]]
+                \filterEnvAmount, 0, \filterLfoAmount, 0, \keyBuses, [90, 90, 90, 90, 90, 90]]
                 ++ MegaSAFx.keyControls(c[6])).asOSCArgArray],
             [0.05, [\s_new, \nrtFilterBands, base + 3, 3, base + 2, \bus, bus, \out, i * 3]],
             [dur - 0.05, [\n_free, base, base + 2, base + 3]]

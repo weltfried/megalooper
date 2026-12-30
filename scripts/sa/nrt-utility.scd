@@ -37,7 +37,7 @@ var tapDef = SynthDef(\nrtUtilTap, { |bus, out| Out.ar(out, In.ar(bus, 1)) });
 // key over it turns it down.
 var keyed = { |i, more| [\compressorThreshold, -18, \compressorRatio, 4, \compressorKnee, 0,
     \compressorAttack, 0.001, \compressorRelease, 0.05, \compressorKey, 4,
-    \keyBuses, [90, 90, 90, 400 + (i * 2), 90]] ++ more };
+    \keyBuses, [90, 90, 90, 400 + (i * 2), 90, 90]] ++ more };
 var cases = [
     [\eqFlat, \eq, [], [\noise, 1, \amp, 0.25]],
     [\eqMid, \eq, [\eqMid1Freq, 1000, \eqMid1Gain, 12], [\freq, 1000, \amp, -20.dbamp]],

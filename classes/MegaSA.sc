@@ -14,7 +14,8 @@
 //   [drum group]     the drums (MegaSADrums): Rhythmic Steps' voices onto
 //                    stepsBus and the onset kit's onto onsetBus, then the
 //                    drums' chain (drumsChain) on stepsBus, then their
-//                    effects, onto stepsOutBus and onsetOutBus; then the
+//                    effects, onto stepsOutBus and onsetOutBus, and the
+//                    onset kit's chain (onsetChain) on onsetOutBus; then the
 //                    note sequencer's voices (the Wave synth, wave) onto
 //                    synthBus and the synth's chain (synthChain) on it
 //   [mixer group]    one strip per source (the guitar, the loop, the drums,
@@ -76,7 +77,7 @@ MegaSA {
     // the Saturator and Redux. Each default device's id is its effect's key
     // (MegaSAFx.keys). They start as the Live set left them: every effect
     // off, every setting at the set's value; the plugin on.
-    var <guitarChain, <loopChain, <drumsChain, <bassChain, <synthChain;
+    var <guitarChain, <loopChain, <drumsChain, <bassChain, <synthChain, <onsetChain;
     // The Wave synth (MegaSAWave): its tables, its settings, its notes.
     var <wave;
     // What plays the note sequencer: nil for the Wave synth, else the
@@ -287,14 +288,15 @@ MegaSA {
         builder = Routine { this.prBuild }.play;
     }
 
-    // The four chains, in the model only: the guitar's from the hardware
+    // The chains, in the model only: the guitar's from the hardware
     // input, the loop's from the Looper's output, the drums' on the bus
     // Rhythmic Steps' voices play onto, the bass's from its input (with none,
-    // a source that feeds nothing: its effects work on silence). With no
+    // a source that feeds nothing: its effects work on silence), the synth's
+    // on its bus, the onset kit's on the bus its own effects write. With no
     // sound they are as the Live set had them: the guitar's four effects,
     // then its plugin, dual mono 1->1 as the Live set hosts Bias FX (no
-    // plugin, no device), the loop's three effects, and nothing on the drums
-    // or the bass. With a sound they are the
+    // plugin, no device), the loop's three effects, and nothing on the
+    // others. With a sound they are the
     // sound's devices, in its order, with its switches, settings and names.
     prMakeChains { |sound|
         guitarChain = MegaSAChain(\guitar, this.guitarBus, \megaSAChainIn, [\in, guitarIn]);
@@ -303,6 +305,7 @@ MegaSA {
         bassChain = if(bassIn.notNil) { MegaSAChain(\bass, this.bassBus, \megaSAChainIn, [\in, bassIn]) }
             { MegaSAChain(\bass, this.bassBus, \megaSAChainOn, []) };
         synthChain = MegaSAChain(\synth, this.synthBus, \megaSAChainOn, []);
+        onsetChain = MegaSAChain(\onsetKit, this.onsetOutBus, \megaSAChainOn, []);
         // Every chain's bus, for a keyed device's Key (the Compressor's), as
         // it stands when the device reads it: after its chain's effects,
         // before its fader.
@@ -369,6 +372,7 @@ MegaSA {
         this.prMakePlugins(bassChain);
         this.prBuildDrums;
         this.prBuildDrumsChain;
+        this.prBuildOnsetChain;
         this.prBuildSynth;
         this.mixerPart.build(this.mixerGroup, this.stripBusses, this.masterBus, hwOut, this.recordBus, { |key| this.prStemArgs(key) });
         server.sync;
@@ -593,6 +597,18 @@ MegaSA {
         // hit, so the drums' reverb stays awake for it (MegaSADrums.prRestFx).
         // Read at each pump: a sound may bring another chain.
         drums !? { |d| d.stepsHeld = { drumsChain.notNil and: { drumsChain.devices.any(_.on) } } };
+    }
+
+    // The onset kit's chain, on onsetOutBus: right after the kit's own effects
+    // synth (\megaSAOnsetFx), which has written the bus by then, and before
+    // the mixer. That synth rests between hits; the chain runs on, so a
+    // delay's repeats are heard out. With no drums built it goes to the drum
+    // group's tail, as the drums' does. Its plugins are made here and opened
+    // with the guitar's.
+    prBuildOnsetChain {
+        var fx = drums !? { |d| d.onsetFxSynth };
+        if(fx.notNil) { onsetChain.build(fx, \addAfter, beatDur) } { onsetChain.build(this.drumGroup, \addToTail, beatDur) };
+        this.prMakePlugins(onsetChain);
     }
 
     // The Wave synth's tables, and the synth's chain at the drum group's
@@ -895,7 +911,7 @@ MegaSA {
     // ---- Devices ---------------------------------------------------------
     // The chains there are (none on a MegaSA made without its init), and
     // every device in them, the guitar's first.
-    chains { ^[guitarChain, loopChain, drumsChain, bassChain, synthChain].reject(_.isNil) }
+    chains { ^[guitarChain, loopChain, drumsChain, bassChain, synthChain, onsetChain].reject(_.isNil) }
 
     devices { ^this.chains.collect { |c| c.devices.asArray }.flatten(1) }
 
@@ -1123,6 +1139,7 @@ MegaSA {
     chainFor { |track|
         ^case { track == \guitar } { guitarChain } { track == \loop } { loopChain } { track == \drums } { drumsChain }
             { track == \bass } { bassChain } { track == \synth } { synthChain }
+            { track == \onsetKit } { onsetChain }
     }
 
     chainOf { |device| ^this.chains.detect { |c| c.devices.includes(device) } }
@@ -1516,7 +1533,8 @@ MegaSA {
     // What a session's header says of the chains as a set begins: the
     // sound's name and whether the chains are still as kept, both chains with
     // every device's switch and settings (so a take can be rendered through
-    // its own chain again), and each chain's delay in seconds (Lg, Ll, Ld, Lb).
+    // its own chain again), and each chain's delay in seconds (Lg, Ll, Ld, Lb,
+    // Ls, and Lo the onset kit's).
     sessionInfo {
         var sr = this.sampleRate;
         ^(sound: soundName, soundKept: this.dirty.not,
@@ -1524,6 +1542,7 @@ MegaSA {
             ld: (drumsChain !? { |c| c.latency(sr) / sr }) ? 0,
             lb: (bassChain !? { |c| c.latency(sr) / sr }) ? 0,
             ls: (synthChain !? { |c| c.latency(sr) / sr }) ? 0,
+            lo: (onsetChain !? { |c| c.latency(sr) / sr }) ? 0,
             chains: this.chains.collect { |c|
                 (track: c.track, devices: c.devices.collect { |d|
                     var e = (id: d.id, type: d.type, name: d.name, on: d.on);

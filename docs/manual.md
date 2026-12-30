@@ -1158,7 +1158,8 @@ The onsets `MeterAnalyzer` fits its grid to are also, straightforwardly, a drum
 part — they are exactly where the attacks were. Turn on **Onset notes** on
 Perform, under the Drums, or on Setup's Analysis page, and they play the
 **onset kit** (its kit is chosen on the Drums view), once per loop pass: a drum
-part from the rhythm you played. Perform has their **Chance** too; the rest of
+part from the rhythm you played. The kit has an effects chain of its own, the
+**ONSET KIT** row on the FX view. Perform has their **Chance** too; the rest of
 their settings are on the Analysis page.
 
 ### It replays the loop, it does not track your hands
@@ -2297,7 +2298,7 @@ lookup, which is the whole stub the sample-rate-only methods need).
 | `test-megaremote.scd` | megalooper as a tool for an AI app: who may ask, what is answered, the changes it may make and take back |
 | `test-audio-settings.scd` | the audio settings: the profile they make against a device list, what gives way when a device or an input is missing, `settings.json`, the server's options, the sample-rate check, Apply and restart |
 | `test-megasa.scd` | The frame around the looper: its routing, server options, the mixer's levels and mutes, the meters and the master's light, its SynthDefs, the drums it owns, the stems (`scripts/sa/nrt-master.scd` renders the master's limiter) |
-| `test-megasa-chains.scd`, `-edits`, `-drumchain`, `-bass` | the device chains: types, devices and chains as models and as built; insert, copy, remove, move, rename, undo and redo; the drums' chain; instrument 2's chain |
+| `test-megasa-chains.scd`, `-edits`, `-drumchain`, `-onsetchain`, `-bass` | the device chains: types, devices and chains as models and as built; insert, copy, remove, move, rename, undo and redo; the drums' chain; the onset kit's chain; instrument 2's chain |
 | `test-megasa-sound.scd`, `-keep`, `test-sa-sounds.scd` | sounds: the document and its JSON, Keep and recall onto running chains, what a boot does with the kept sound, variations |
 | `test-megasa-plugins.scd` | the plugin catalog: what the browser offers, which entry a sound names, the scan's rules |
 | `test-megasa-random.scd` | an effect's Random: every setting inside its range, along its knob's curve |

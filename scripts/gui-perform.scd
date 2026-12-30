@@ -540,6 +540,13 @@
             "The drums' effects that are on, in the chain's order. Switch them on the FX view (key 3)\n"
                 "or with their footswitches.");
         ~performFxDrumsLabel = ~performValue.("—");
+        ~performFxOnsetChips = ~performChips.(\onsetKit, \fx,
+            "The onset kit's effects that are on, in the chain's order. Switch them on the FX view (key 3)\n"
+                "or with their footswitches.");
+        ~performFxOnsetLabel = ~performValue.("—");
+        // Only there while its chain has something on it (~performPaintFx).
+        ~performFxOnsetRow = View().visible_(false)
+            .layout_(~performParam.("Onset kit", ~performFxOnsetLabel, ~performFxOnsetChips));
         // No footswitch words in its corner: each effect has its own (FX view).
         // No line at the foot: the chips name what is on.
         fxCol = ~performColumn.((key: \fx, name: "Effects", view: \fx, sw: { "" },
@@ -547,7 +554,8 @@
             rows: [
                 ~performParam.("Instrument", ~performFxGuitarLabel, ~performFxGuitarChips),
                 ~performParam.("Loop", ~performFxLoopLabel, ~performFxLoopChips),
-                ~performParam.("Drums", ~performFxDrumsLabel, ~performFxDrumsChips)
+                ~performParam.("Drums", ~performFxDrumsLabel, ~performFxDrumsChips),
+                ~performFxOnsetRow
             ]));
         ~performDrumsTile = ~midiTip.(~guiLayerTile.(\drum)
             .action_({ ~controlDo.('sa.drums.on', \press, nil, \gui) }),
@@ -882,27 +890,34 @@
 
 // The effects that are on, from the chains as they stand: every device of
 // each, in their order, a plugin too since it has its switch (2026-11-06),
-// as chips under each chain's count.
+// as chips under each chain's count. The onset kit's row, and its share of the
+// chips, only while its chain has a device: the column has no height to spare.
 ~performPaintFx = {
-    var m = ~megaSA, on, guitar, loops, drums, allG, allL, allD, lists, slots;
+    var m = ~megaSA, on, guitar, loops, drums, onsets, allG, allL, allD, allO, count, lists, slots;
     if(m.notNil and: { ~performFxTile.notNil } and: { ~performFxTile.isClosed.not }) {
         allG = (m.chainFor(\guitar) !? { |c| c.devices }) ? [];
         allL = (m.chainFor(\loop) !? { |c| c.devices }) ? [];
         allD = (m.chainFor(\drums) !? { |c| c.devices }) ? [];
+        allO = (m.chainFor(\onsetKit) !? { |c| c.devices }) ? [];
         guitar = allG.select { |d| d.on };
         loops = allL.select { |d| d.on };
         drums = allD.select { |d| d.on };
-        on = (guitar.size + loops.size + drums.size) > 0;
-        ~performFxTile.states_(~guiLayerStates.(\fx, (guitar.size + loops.size + drums.size).asString ++ " ON", "OFF"))
+        onsets = allO.select { |d| d.on };
+        count = guitar.size + loops.size + drums.size + onsets.size;
+        on = count > 0;
+        ~performFxTile.states_(~guiLayerStates.(\fx, count.asString ++ " ON", "OFF"))
             .value_(on.binaryValue).border_(if(on) { ~gt[\fx] } { ~gt[\line] }).dashed_(on.not);
         ~performPaintBand.(\fx, on);
         ~performFxGuitarLabel.string_(guitar.size.asString ++ " of " ++ allG.size);
         ~performFxLoopLabel.string_(loops.size.asString ++ " of " ++ allL.size);
         ~performFxDrumsLabel.string_(drums.size.asString ++ " of " ++ allD.size);
-        lists = [guitar, loops, drums].collect { |ds| ds.collect { |d| d.name.asString } };
+        ~performFxOnsetLabel.string_(onsets.size.asString ++ " of " ++ allO.size);
+        ~performFxOnsetShown = allO.size > 0;
+        ~performFxOnsetRow.visible_(~performFxOnsetShown);
+        lists = ([guitar, loops, drums] ++ if(allO.size > 0) { [onsets] } { [] }).collect { |ds| ds.collect { |d| d.name.asString } };
         slots = ~performFxSlots.(lists.collect(_.size), ~performFxChipsMax);
-        [\guitar, \loop, \drums].do { |key, i|
-            ~performSetChips.(key, [~performFxGuitarChips, ~performFxLoopChips, ~performFxDrumsChips][i],
+        [\guitar, \loop, \drums, \onsetKit].keep(lists.size).do { |key, i|
+            ~performSetChips.(key, [~performFxGuitarChips, ~performFxLoopChips, ~performFxDrumsChips, ~performFxOnsetChips][i],
                 ~performFxChipWords.(lists[i], slots[i]));
         };
     };

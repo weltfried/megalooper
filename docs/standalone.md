@@ -37,7 +37,10 @@ wrongly. On Linux nothing reports it, so run that step there.
   instrument plays through, on a rig with its input. It goes to the mix only: the loop does not record it.
 - **The loop chain** plays the recorded loop.
 - **The drums chain** plays the drums' steps, before their reverb. It starts
-  empty. The onset kit does not pass through it.
+  empty. The onset kit does not pass through it: it has a chain of its own.
+- **The onset kit chain** (the **ONSET KIT** row) plays the
+  [onset notes](manual.md#onset-notes), after the kit's own drum-machine
+  effects and before the Onset kit strip. It starts empty.
 - **The synth chain** (the **SYNTH** row, last) plays the synth's notes,
   before the Synth strip. It starts empty.
 

@@ -847,12 +847,14 @@
 // The chains the pane shows a row for, in the order of their rows: the bass's
 // under the guitar's, the two inputs together, and only on a rig with a bass
 // input (without one its chain plays silence, and its row would offer
-// effects nobody hears); the synth's last, after the drums'.
+// effects nobody hears); the onset kit's under the
+// drums', and the synth's last.
 ~effectsTracks = {
-    [\guitar, \bass, \loop, \drums, \synth].select { |t|
+    [\guitar, \bass, \loop, \drums, \onsetKit, \synth].select { |t|
         MegaSASound.trackNames.includes(t) and: { (t != \bass) or: { (~megaSA !? { |m| m.bassIn }).notNil } } }
 };
-~effectsRowCaptions = (guitar: "INSTRUMENT", bass: "INSTRUMENT 2", loop: "LOOP", drums: "DRUMS", synth: "SYNTH");
+~effectsRowCaptions = (guitar: "INSTRUMENT", bass: "INSTRUMENT 2", loop: "LOOP", drums: "DRUMS", onsetKit: "ONSET KIT",
+    synth: "SYNTH");
 
 // ---- The status line ------------------------------------------------------------
 // Under the rows: the drum hits the language had to drop, and every plugin

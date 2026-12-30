@@ -23,7 +23,7 @@ MegaSAChain {
     // The loop's grid as controls (MegaSAFx.gridControls), or nil for none yet.
     var <grid;
 
-    // track: \guitar, \loop, \drums or \bass. bus: a two-channel audio Bus.
+    // track: \guitar, \loop, \drums, \bass, \synth or \onsetKit. bus: a two-channel audio Bus.
     // sourceDef and sourceArgs: the source's SynthDef (\megaSAChainIn,
     // \megaSAChainCopy, \megaSAChainOn) and its controls but the bus.
     *new { |track, bus, sourceDef, sourceArgs|

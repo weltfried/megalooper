@@ -851,6 +851,26 @@ Routine {
             chains.collect { |c| ~performChipNames[c] }.asString);
         was.do { |p| set.(p[0], p[1]) };
         tick.();
+        // The onset kit's chain (2026-12-30): a row while it has a device.
+        ok.("the onset kit's row is away while its chain is empty", ~performFxOnsetShown.not);
+        {
+            var tall = { |k| ~performColumns[k][\band].parent.minSizeHint.height };
+            // The column without the row, and the row with the gap before it: a
+            // window not on screen lays out late, so not the two together.
+            var short = tall.(\fx), row = ~performFxOnsetRow.minSizeHint.height + 14, d = m.insertDevice(\onsetKit, nil, \echo);
+            tick.();
+            ok.("...there with a device on it, which is named", ~performFxOnsetShown
+                and: { ~performChipNames[\onsetKit] == [d.name] } and: { ~performFxOnsetLabel.string == "1 of 1" },
+                [~performChipNames[\onsetKit], ~performFxOnsetLabel.string].asString);
+            devs.flatten.do { |dv| set.(dv, true) };
+            tick.();
+            ok.("...five chips in all still", ((chains ++ [\onsetKit]).collect { |c| ~performChipNames[c].size.max(1) }.sum == 5));
+            ok.("...and the column no taller than Loop's", (short + row) <= tall.(\loop), [short, row, tall.(\loop)].asString);
+            m.removeDevice(d.id);
+            was.do { |p| set.(p[0], p[1]) };
+            tick.();
+            ok.("...and away again without it", ~performFxOnsetShown.not);
+        }.value;
     });
 
     // The Cutter's voices and the Grains' shape as chips too (2026-11-06),

@@ -98,7 +98,7 @@ sa.setTempo(100);
     stub[\msgs].any { |x| (x[0] == 15) and: { x[1] == bc.group.nodeID } and: { x[2] == \beatDur } });
 ~tEq.("a session's header has the bass chain and its delay",
     [sa.sessionInfo[\chains].collect { |c| c[\track] }, sa.sessionInfo[\chains][3][\devices].collect { |x| x[\id] }, sa.sessionInfo[\lb]],
-    [[\guitar, \loop, \drums, \bass, \synth], [d.id], bc.latency(sa.sampleRate) / sa.sampleRate]);
+    [[\guitar, \loop, \drums, \bass, \synth, \onsetKit], [d.id], bc.latency(sa.sampleRate) / sa.sampleRate]);
 
 // ---- in a sound ----------------------------------------------------------------
 sound = sa.sound("with bass");

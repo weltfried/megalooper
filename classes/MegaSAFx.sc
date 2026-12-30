@@ -41,9 +41,10 @@ MegaSAFx {
     // Every type there is: the default chains' and the others.
     *typeKeys { ^this.keys ++ this.extraKeys }
     // The chains a keyed type can listen to (its Key, 1 on), in the order the
-    // server runs them: their busses reach its synth as \keyBuses
+    // server runs them, but the onset kit's, which came later (2026-12-30):
+    // a Key is kept in a sound by its number, so it goes last. Their busses reach its synth as \keyBuses
     // (MegaSAChain.keyBuses).
-    *keyTracks { ^[\guitar, \bass, \loop, \drums, \synth] }
+    *keyTracks { ^[\guitar, \bass, \loop, \drums, \synth, \onsetKit] }
 
     // What an effect is called. Megalooper's own names since release 1.0: the
     // effects were built after devices of Ableton Live and went by those
@@ -730,7 +731,7 @@ MegaSAFx {
     // What a keyed device listens to: its own input (Key 0), or another
     // chain's bus as it stands (Key 1 on, MegaSAFx.keyTracks), read with
     // InFeedback: a chain the server runs after this one (instrument, bass,
-    // loop, drums, synth, in that order) is heard from the block before, 64
+    // loop, drums, onset kit, synth, in that order) is heard from the block before, 64
     // frames late, and its own chain's bus is this device's input. Unknown
     // busses (\keyBuses not given) are its own. Then the key's high cut, out
     // at 20 kHz and fading itself in over the top kilohertz, as the EQ's is.
@@ -1495,7 +1496,7 @@ MegaSAFx {
                 tip: "How fast the envelope lets go after a note: 250 ms by default."),
             (fx: \filter, name: \filterKey, label: "Key",
                 spec: ControlSpec(0, this.keyTracks.size, \lin, 1, 0),
-                choices: [[0, "Itself"], [1, "Instrument"], [2, "Instrument 2"], [3, "Loop"], [4, "Drums"], [5, "Synth"]],
+                choices: [[0, "Itself"], [1, "Instrument"], [2, "Instrument 2"], [3, "Loop"], [4, "Drums"], [5, "Synth"], [6, "Onset kit"]],
                 tip: "Whose playing opens the filter: itself by default, or another chain as it\n"
                     "leaves its effects. Keyed by instrument 2, the bass's picking moves the\n"
                     "guitar's filter; by the drums (Key Filter about 100 Hz), it opens on the\n"
@@ -1806,7 +1807,7 @@ MegaSAFx {
                     "default. Lower is parallel compression."),
             (fx: \compressor, name: \compressorKey, label: "Key",
                 spec: ControlSpec(0, this.keyTracks.size, \lin, 1, 0),
-                choices: [[0, "Itself"], [1, "Instrument"], [2, "Instrument 2"], [3, "Loop"], [4, "Drums"], [5, "Synth"]],
+                choices: [[0, "Itself"], [1, "Instrument"], [2, "Instrument 2"], [3, "Loop"], [4, "Drums"], [5, "Synth"], [6, "Onset kit"]],
                 tip: "What turns it down: itself by default, or another chain as it leaves\n"
                     "its effects, before its fader. On instrument 2 or the loop keyed by the\n"
                     "drums, it pumps on the kick; on the loop keyed by the instrument, the\n"

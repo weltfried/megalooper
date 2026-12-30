@@ -46,9 +46,9 @@ MegaSASound {
 
     *formatName { ^"megalooper sound" }
     *formatVersion { ^1 }
-    *trackNames { ^[\guitar, \loop, \drums, \bass, \synth] }
-    // The chains a sound has had since there were sounds. The drums' and the
-    // bass's came later: a sound without one is no fault, and that chain is
+    *trackNames { ^[\guitar, \loop, \drums, \bass, \synth, \onsetKit] }
+    // The chains a sound has had since there were sounds. The drums', the
+    // bass's, the synth's and the onset kit's came later: a sound without one is no fault, and that chain is
     // empty.
     *firstTrackNames { ^[\guitar, \loop] }
     // What a chain is called where the player reads it. The first chain's key
@@ -56,7 +56,7 @@ MegaSASound {
     // \bass; on screen they are instrument and instrument 2, whatever is
     // plugged in.
     *trackLabel { |track|
-        ^switch(track.asSymbol, \guitar, { "instrument" }, \bass, { "instrument 2" }, { track.asString })
+        ^switch(track.asSymbol, \guitar, { "instrument" }, \bass, { "instrument 2" }, \onsetKit, { "onset kit" }, { track.asString })
     }
 
     // tracks: [(track: a Symbol, devices: [device, …], extras: […]), …]; a
