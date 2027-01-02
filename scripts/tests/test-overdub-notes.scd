@@ -121,6 +121,40 @@ refused.clear;
 l.detectMeterFromOverdub(true);
 ~tEq.("the loop gone, its overdub is too: refused", refused.asArray, ["no onsets heard in the last overdub"]);
 
+// ---- where its notes go: the round trip the analysis heard (2026-12-31) ----------------------
+// A note played in time with the loop is written a round trip back
+// (latencyMs); the analysis latched the loop's position when it heard it.
+// On the recorded input it heard all of the round trip; on a dry tap all
+// but the instrument's chain (inChainMs), which only the recorded input goes
+// through. On the Mac's own speakers and mic at 1024 frames (95.9 ms) the
+// dry tap's notes played over 100 ms after the overdub's audio.
+l = make.();
+~tPut.(l, \inChannel, 8);
+~tPut.(l, \analysisChannel, 0);
+~tPut.(l, \latencyMs, 96);
+l.inChainMs = 6;
+~tNear.("on a dry tap the analysis hears the round trip but the instrument's chain", l.analysisLagSecs, 0.09, 1e-9);
+dub.(l, [[1.0, 0.5], [3.05, 0.5], [0.05, 0.5]]);
+~tEq.("...and the overdub's onsets go that much earlier, round the loop's end too",
+    l.prFoldOverdubOnsets(4).collect { |p| (p[0] * 1000).round.asInteger }, [910, 2960, 3960]);
+l.detectMeterFromOverdub(false);
+~tEq.("...where the onset notes play them", times.(l), [910, 2960, 3960]);
+l = make.();
+~tPut.(l, \inChannel, 8);
+~tPut.(l, \analysisChannel, 0);
+~tPut.(l, \latencyMs, 96);
+dub.(l, [[1.0, 0.5]]);
+~tEq.("a dry tap with no chain known (a Live rig): heard as played, as before", [l.analysisLagSecs, times.(l.detectMeterFromOverdub(false))], [0, [1000]]);
+l = make.();
+~tPut.(l, \inChannel, 8);
+~tPut.(l, \latencyMs, 96);
+l.inChainMs = 6;
+dub.(l, [[1.0, 0.5]]);
+~tEq.("the analysis on the recorded input: the whole round trip", times.(l.detectMeterFromOverdub(false)), [904]);
+~tPut.(l, \analysisChannel, 0);
+l.inChainMs = 120;
+~tEq.("...and a chain said longer than the round trip takes off nothing", l.analysisLagSecs, 0);
+
 // ---- the words -----------------------------------------------------------------------------
 (Looper.repoRoot +/+ "scripts" +/+ "gui-shell.scd").load;
 ~tEq.("the footer's words", ~overdubOnsetsWords.(5, 5), "No beat in the overdub: 5 onsets added to the onset notes");

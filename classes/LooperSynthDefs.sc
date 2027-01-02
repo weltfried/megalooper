@@ -992,10 +992,10 @@ LooperSynthDefs {
                 0.005);
             // Publish where in the loop the playhead is, in seconds, for the
             // overdub analyser to latch at each onset. READ position, not write:
-            // a note played along with what is heard arrives on the dry tap at
-            // the moment the playhead is there, and its wet twin is written at
-            // exactly that spot by the latency-shifted write head. So this is
-            // where the played note lands in the buffer.
+            // a note played along with what is heard reaches the analysis a
+            // part of the round trip after the playhead was where it was played
+            // (Looper.analysisLagSecs, which the fold takes off), and its audio
+            // is written there by the latency-shifted write head.
             Out.kr(phaseBus, A2K.kr(loopPhase) / BufSampleRate.kr(bufnum));
             BufWr.ar((atWrite * writeFeedback) + (input * recEnable),
                 bufnum, writePhase);

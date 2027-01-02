@@ -32,6 +32,14 @@ got = l.liveOnsets(nil, 1000);
 ~tPut.(l, \latencyMs, 30);
 l.prMonitorOnset(0.5, 0.1, 300.0);
 ~tNear.("on the processed input a hit is placed one round trip earlier", l.lastLiveOnset(301)[0], 299.97, 1e-9);
+// A dry tap hears it all but the instrument's chain (Looper.analysisLagSecs).
+~tPut.(l, \analysisChannel, 2);
+l.inChainMs = 10;
+l.prMonitorOnset(0.5, 0.1, 310.0);
+~tNear.("on a dry tap, the round trip less the instrument's chain earlier", l.lastLiveOnset(311)[0], 309.98, 1e-9);
+l.inChainMs = nil;
+l.prMonitorOnset(0.5, 0.1, 320.0);
+~tNear.("...and with no chain known, where it was heard", l.lastLiveOnset(321)[0], 320.0, 1e-9);
 }.value;
 
 // ---- a starved analysis tap ------------------------------------------------------

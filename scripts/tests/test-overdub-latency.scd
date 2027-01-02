@@ -55,9 +55,10 @@ if(~tAssert.isNil) { (thisProcess.nowExecutingPath.dirname +/+ "_harness.scd").l
         looper = (latencyMs: 30);
         ~latencyStart.(looper, (live: false), tmp);
         ~tNear.("a profile's own rig (no setup) keeps under its name", looper[\latencyMs], 71.5625, 1e-9);
-        looper = (latencyMs: 33);
+        looper = (latencyMs: 33, inChainMs: 5);
         ~tEq.("a Live rig is left as it was", [~latencyStart.(looper, (live: true, calibrationKey: "x"), tmp), looper[\latencyMs]],
             [nil, 33]);
+        ~tEq.("...with no instrument's chain known (no chains)", looper[\inChainMs], nil);
         ~latencyReport = nil;
         looper = (latencyMs: 33);
         ~tEq.("...and so is a start with no report (not a Mac)", [~latencyStart.(looper, rp, tmp), looper[\latencyMs]], [nil, 33]);
@@ -80,8 +81,10 @@ if(~tAssert.isNil) { (thisProcess.nowExecutingPath.dirname +/+ "_harness.scd").l
         looper = (latencyMs: 0);
         ~latencyStart.(looper, (live: false, calibrationKey: "chains"), tmp);
         ~tNear.("a start", looper[\latencyMs], 20, 1e-9);
+        ~tEq.("...the instrument's chain, which a dry tap does not hear, is the looper's inChainMs", looper[\inChainMs], 0);
         m.setFx(\shifter, true);
         ~tNear.("the Shifter switched on: its 2 samples on top", looper[\latencyMs], 20 + (2000 / 48000), 1e-9);
+        ~tNear.("...and on the instrument's chain", looper[\inChainMs], 2000 / 48000, 1e-9);
         ~tNear.("...in the report too", ~latencyReportedMs.(), 20 + (2000 / 48000), 1e-9);
         // Without VSTPlugin the chain has no plugin device to hear it.
         if(\VSTPlugin.asClass.isNil) {
@@ -91,6 +94,7 @@ if(~tAssert.isNil) { (thisProcess.nowExecutingPath.dirname +/+ "_harness.scd").l
             plug[\dryDelay] = 32;
             plug.changed(\latency, 32);
             ~tNear.("a plugin reporting a latency on the instrument chain", looper[\latencyMs], 20 + (34000 / 48000), 1e-9);
+            ~tNear.("...the instrument's chain's, the Shifter's 2 samples and its 32", looper[\inChainMs], 34000 / 48000, 1e-9);
         };
         looper[\latencyMs] = 30;
         m.setFx(\shifter, false);
@@ -99,9 +103,17 @@ if(~tAssert.isNil) { (thisProcess.nowExecutingPath.dirname +/+ "_harness.scd").l
         ~tNear.("the drums' chain is not on the round trip", looper[\latencyMs], 30 - (2000 / 48000), 1e-9);
         m.insertDevice(\loop, 0, \shifter);
         ~tNear.("the loop's is: it is heard through it", looper[\latencyMs], 30, 1e-9);
+        ~tNear.("...but not the instrument's: a dry tap hears it (the plugin's 32 samples are still there)", looper[\inChainMs],
+            if(\VSTPlugin.asClass.isNil) { 0 } { 32000 / 48000 }, 1e-9);
         ~latencyStart.((latencyMs: 0), (live: true), tmp);
         m.setFx(\shifter, true);
         ~tNear.("a start lets the looper before it go", looper[\latencyMs], 30, 1e-9);
+        // The loop's chain 2 samples, the instrument's none (or the plugin's 32).
+        m.setFx(\shifter, false);
+        looper = (latencyMs: 0);
+        ~latencyFollow.(looper, m);
+        ~tNear.("a start takes the instrument's chain's delay, not the loop's", looper[\inChainMs],
+            if(\VSTPlugin.asClass.isNil) { 0 } { 32000 / 48000 }, 1e-9);
         m.free;
 
         // ---- what the wizard keeps ----------------------------------------------------

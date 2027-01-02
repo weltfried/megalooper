@@ -117,10 +117,13 @@
 };
 
 // A chain's delay moved: the latency moves with it. The last delay of each
-// chain is kept here, so only a change counts.
+// chain is kept here, so only a change counts. The instrument's chain is
+// also the Looper's inChainMs, the part of the round trip its dry analysis
+// tap does not hear (Looper.analysisLagSecs); with no chains, none known.
 ~latencyFollow = { |looper, m|
     var last = IdentityDictionary.new;
     ~latencyFollower !? { |c| c.remove };
+    looper !? { |l| l.inChainMs = m !? { |sa| ~latencyChainMs.(sa, \guitar) } };
     ~latencyFollower = m !? { |sa|
         ~latencyChainTracks.do { |t| last.put(t, ~latencyChainMs.(sa, t)) };
         SimpleController(sa).put(\latency, { |who, what, track, secs|
@@ -128,6 +131,7 @@
             if(was.notNil and: { looper.notNil }) {
                 last.put(track, now);
                 looper.latencyMs = looper.latencyMs + (now - was);
+                if(track == \guitar) { looper.inChainMs = now };
             };
         })
     };

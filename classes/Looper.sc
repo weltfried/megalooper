@@ -259,6 +259,12 @@ Looper {
     var grainsPart;
     var <transportMode = \full;
     var <latencyMs = 0;
+    // The delay, ms, of the effects chain between the instrument's input and
+    // inChannel: what the recorded input goes through and a dry analysis tap
+    // does not (Megalooper's chain for the instrument; setup-model.scd's
+    // ~latencyFollow keeps it in step). nil where it is not known, as on a
+    // Live rig. See analysisLagSecs.
+    var <>inChainMs;
     var <declickMs = 3;
     var <feedback = 1.0;
     var <>chordMinPerWindow = 3;
@@ -1167,6 +1173,23 @@ Looper {
         this.changed(\latencyMs, latencyMs);
     }
 
+    // How late, in seconds, the analysis hears a note played in time with
+    // the loop, against the loop position it was played to. The overdub's
+    // write head is moved back by the round trip (latencyMs): out through the
+    // loop's chain and the device to the player's ears, and in again through
+    // the device and the instrument's chain. The analysis on the recorded
+    // input (analysisIn == inChannel) hears all of it. A dry tap hears all of
+    // it but the instrument's chain (inChainMs): until 2026-12-31 it was taken
+    // to hear the note as it was played, and on the Mac's own speakers and mic
+    // at 1024 frames (a 95.9 ms round trip) an overdub's onset notes played
+    // over 100 ms after its audio. On a dry tap with no chain known (a Live
+    // rig) that is how it is still taken.
+    analysisLagSecs {
+        var lat = (latencyMs ? 0) / 1000;
+        if(this.analysisIn == inChannel) { ^lat };
+        ^(inChainMs !? { |c| (lat - (c / 1000)).max(0) }) ? 0
+    }
+
     // Live-sync fine-tune (ms, may be negative — negative pulls Live earlier).
     // Live's transport folds the CHANGE into its running clock stream as a
     // phase nudge, so Live's clock-follower slews to the new offset live, and
@@ -1333,11 +1356,11 @@ Looper {
         var merged = List.new;
         var window = 0.03;   // two hits closer than 30 ms are one event
         var offset, sorted;
-        // A WET analysis input hears a note one Live round trip after it was
-        // played, while the loop position was sampled at the moment of hearing —
-        // so the event belongs that much earlier in the loop. With the dry tap
-        // there is no such lag and the latched position is already right.
-        offset = if(this.analysisIn == inChannel) { latencyMs / 1000 } { 0 };
+        // The analysis hears a note analysisLagSecs after the moment of the
+        // loop it was played to, and the loop position was latched as it heard
+        // it, so the event belongs that much earlier in the loop: where the
+        // write head, moved back by the round trip, put its audio.
+        offset = this.analysisLagSecs;
         sorted = overdubOnsets.asArray
             .collect { |p| [(p[0] - offset).mod(loopSecs), p[1]] }
             .sort { |a, b| a[0] < b[0] };
@@ -1532,10 +1555,10 @@ Looper {
     *liveOnsetMax { ^64 }
 
     // A hit the monitor heard at `time`, strength and level as its reply
-    // carries them. A wet analysis input (the processed one) hears a note one
-    // round trip late, as prFoldOverdubOnsets says: that is taken off.
+    // carries them. The analysis hears a note analysisLagSecs late, as
+    // prFoldOverdubOnsets says: that is taken off.
     prMonitorOnset { |strength, level, time|
-        var t = time - if(this.analysisIn == inChannel) { (latencyMs ? 0) / 1000 } { 0 };
+        var t = time - this.analysisLagSecs;
         liveOnsetTimes ?? {
             liveOnsetTimes = Array.fill(this.class.liveOnsetMax, 0.0);
             liveOnsetStrengths = Array.fill(this.class.liveOnsetMax, 0.0);

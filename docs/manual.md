@@ -1097,6 +1097,13 @@ is how a take with no beat found gets its meter.
   several loop passes fold onto one grid with no clock arithmetic — and playing
   the pattern a few times *strengthens* the grid rather than flooding it. Hits
   within 30 ms of each other merge, keeping the loudest reading.
+- Each onset is moved back by the part of the **overdub round trip** the
+  analysis heard, so the notes land where the overdub's audio is written: all
+  of it when the analysis listens to the input itself, all of it but the
+  instrument chain's delay on a dry tap, which hears the instrument before its
+  effects. A computer's own speakers and microphone at 1024 frames make a
+  round trip near 100 ms, which the notes would otherwise trail the audio by.
+  On a rig with Live, the dry tap's onsets are taken as played.
 - The loop is **never resized**; there is already audio in it. Instead the tempo
   is forced to divide the existing loop exactly (`tau = loopDur / n`). A tempo a
   hair off the loop length drifts against the drums over a few minutes.
